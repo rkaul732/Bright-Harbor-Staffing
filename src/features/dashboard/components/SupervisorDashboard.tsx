@@ -74,6 +74,9 @@ function isReviewQueueRequest(
   if (role !== "admin") return true;
   const requesterRole = data.users.find((user) => user.id === requesterId)?.role;
   if (requesterRole === "employee") {
+    if (item.type === "time-off" && item.request.program_name === "Bright Horizons" && role === "admin") {
+      return data.isDemo || data.reviewableTimeOffRequestIds.includes(item.request.id);
+    }
     if (item.request.status !== "pending_supervisor_approval") return false;
     const programName = item.type === "shift"
       ? data.shifts.find((shift) => shift.id === item.request.shift_id)?.program_name
