@@ -29,6 +29,7 @@ import { StatusBadge } from "@/shared/components/StatusBadge";
 import { RequestShiftForm } from "@/features/shifts/components/ShiftActionForms";
 import type {
   CalendarMode,
+  CalendarTimeOffEntry,
   ProgramName,
   RequestStatus,
   ShiftPost
@@ -67,7 +68,7 @@ function getKindLabel(kind: MyCalendarEvent["kind"]) {
   if (kind === "scheduled_shift") return "Picked up shift";
   if (kind === "posted_shift") return "Posted shift";
   if (kind === "pickup_request") return "Pickup request";
-  if (kind === "team_time_off") return "Team member off";
+  if (kind === "team_time_off") return "Approved time off";
   if (kind === "blackout") return "Blackout date";
   return "Time off";
 }
@@ -79,6 +80,8 @@ function getEventTime(event: MyCalendarEvent) {
 export function MyCalendarBoard({
   events,
   programNames,
+  teamProgramNames = programNames,
+  approvedTimeOff = [],
   availableShifts = [],
   showShiftTools = false,
   onRequestTimeOff,
@@ -86,6 +89,8 @@ export function MyCalendarBoard({
 }: {
   events: MyCalendarEvent[];
   programNames: ProgramName[];
+  teamProgramNames?: ProgramName[];
+  approvedTimeOff?: CalendarTimeOffEntry[];
   availableShifts?: ShiftPost[];
   showShiftTools?: boolean;
   onRequestTimeOff?: (startDate: string, programName?: ProgramName) => void;
@@ -96,8 +101,26 @@ export function MyCalendarBoard({
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [program, setProgram] = useState<ProgramName | "all">("all");
   const [showOpenShifts, setShowOpenShifts] = useState(false);
+  const [timeOffView, setTimeOffView] = useState<"team" | "supervisors">("team");
 
   const visibleProgramNames = programNames.length ? programNames : PROGRAMS;
+  const teamPrograms = new Set(teamProgramNames.flatMap(getRelatedProgramNames));
+  const approvedEvents: MyCalendarEvent[] = approvedTimeOff
+    .filter((request) => timeOffView === "supervisors"
+      ? request.isSupervisor
+      : teamPrograms.has(request.program_name) && (
+          program === "all" || getRelatedProgramNames(program).includes(request.program_name)
+        ))
+    .map((request) => ({
+      id: `approved-time-off-${request.id}`,
+      title: `${request.employee_name} off`,
+      date: request.start_date,
+      endDate: request.end_date,
+      program_name: request.program_name,
+      kind: "team_time_off",
+      status: "approved"
+    }));
+  const approvedIds = new Set(approvedEvents.map((event) => event.id.replace("approved-time-off-", "time-off-")));
   const filteredEvents = useMemo(() => {
     return events.filter((event) =>
       program === "all" || getRelatedProgramNames(program).includes(event.program_name)
@@ -108,7 +131,9 @@ export function MyCalendarBoard({
       (shift) => program === "all" || getRelatedProgramNames(program).includes(shift.program_name)
     );
   }, [availableShifts, program]);
-  const calendarEvents = showOpenShifts ? [] : filteredEvents;
+  const calendarEvents = showOpenShifts ? [] : timeOffView === "supervisors"
+    ? approvedEvents
+    : [...filteredEvents.filter((event) => !approvedIds.has(event.id)), ...approvedEvents];
 
   const days = getMonthMatrix(monthDate);
 
@@ -170,6 +195,22 @@ export function MyCalendarBoard({
                 ) : null}
               </>
             ) : null}
+            <label className="relative inline-flex items-center gap-1.5 rounded-full border border-harbor-ocean/10 bg-white px-2.5 py-1 text-sm font-medium text-harbor-ocean shadow-line">
+              <span>View</span>
+              <select
+                value={timeOffView}
+                onChange={(event) => {
+                  setTimeOffView(event.target.value as "team" | "supervisors");
+                  setShowOpenShifts(false);
+                }}
+                className="appearance-none bg-transparent pr-4 text-sm font-medium text-harbor-midnight outline-none"
+                aria-label="View approved time off"
+              >
+                <option value="team">My Team</option>
+                <option value="supervisors">Supervisors</option>
+              </select>
+              <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-harbor-ocean" aria-hidden="true" />
+            </label>
             <label className="relative inline-flex items-center gap-1.5 rounded-full border border-harbor-ocean/10 bg-white px-2.5 py-1 text-[12px] font-medium text-harbor-ocean shadow-line">
               <span>Calendar View</span>
               <select
@@ -202,7 +243,7 @@ export function MyCalendarBoard({
           </div>
         </div>
 
-        <label className="mt-4 flex items-center gap-2 rounded-lg border border-harbor-ocean/10 bg-harbor-mist px-3 py-2 sm:max-w-xs">
+        {timeOffView === "team" ? <label className="mt-4 flex items-center gap-2 rounded-lg border border-harbor-ocean/10 bg-harbor-mist px-3 py-2 sm:max-w-xs">
           <ListFilter className="h-4 w-4 text-harbor-ocean" aria-hidden="true" />
           <select
             value={program}
@@ -212,7 +253,7 @@ export function MyCalendarBoard({
             <option value="all">All my programs</option>
             <ProgramSelectOptions allowedProgramNames={visibleProgramNames} />
           </select>
-        </label>
+        </label> : null}
       </div>
 
       {mode === "month" ? (
@@ -263,7 +304,7 @@ export function MyCalendarBoard({
                                 : "bg-harbor-mist"
                         )}
                       >
-                        {getProgramLabel(event.program_name)}: {getKindLabel(event.kind)}
+                        {getProgramLabel(event.program_name)}: {event.kind === "team_time_off" ? event.title : getKindLabel(event.kind)}
                       </span>
                     ))}
                     {showOpenShifts && dateOpenShifts.length > 0 ? (

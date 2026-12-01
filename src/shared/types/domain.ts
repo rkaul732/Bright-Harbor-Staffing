@@ -350,7 +350,6 @@ export type DashboardData = {
   shifts: ShiftPost[];
   requests: ShiftRequest[];
   timeOffRequests: TimeOffRequest[];
-  supervisorCalendarTimeOff: CalendarTimeOffEntry[];
   oceanAcademyBlackouts: OceanAcademyBlackout[];
   reviewableTimeOffRequestIds: string[];
   requestViews: RequestView[];

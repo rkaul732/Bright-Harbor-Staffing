@@ -30,6 +30,7 @@ import {
 import { formatLongDate, parseLocalDate, sortShifts, todayEasternISO, todayISO } from "@/shared/lib/dates";
 import type { TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import type {
+  CalendarTimeOffEntry,
   DashboardData,
   ProgramName,
   ShiftPost,
@@ -80,10 +81,12 @@ function getPriorityAvailableShifts(shifts: ShiftPost[]) {
 
 export function EmployeeDashboard({
   data,
+  approvedCalendarTimeOff = [],
   teamTimeOffDates = [],
   teamAvailabilityAvailable = true
 }: {
   data: DashboardData;
+  approvedCalendarTimeOff?: CalendarTimeOffEntry[];
   teamTimeOffDates?: TeamTimeOffDate[];
   teamAvailabilityAvailable?: boolean;
 }) {
@@ -180,13 +183,6 @@ export function EmployeeDashboard({
       status: request.status,
       note: request.reason
     })),
-    ...teamTimeOffDates.map((item) => ({
-      id: `team-time-off-${item.program_name}-${item.date}`,
-      title: "Team member off",
-      date: item.date,
-      program_name: item.program_name,
-      kind: "team_time_off" as const
-    })),
     ...data.oceanAcademyBlackouts.map((blackout) => ({
       id: `blackout-${blackout.id}`,
       title: "Ocean Academy blackout",
@@ -255,6 +251,8 @@ export function EmployeeDashboard({
           <MyCalendarBoard
             events={myCalendarEvents}
             programNames={calendarProgramNames}
+            teamProgramNames={approvedTimeOffProgramNames}
+            approvedTimeOff={approvedCalendarTimeOff}
             availableShifts={canExchangeShifts ? availableShifts : []}
             showShiftTools={canExchangeShifts}
             onRequestTimeOff={(date, programName) => {

@@ -6,7 +6,6 @@ import {
   FIXED_STANDARD_PAY_RATE
 } from "@/shared/lib/constants";
 import { toISODate } from "@/shared/lib/dates";
-import { toCalendarTimeOffEntry } from "@/shared/lib/time-off-calendar";
 import type {
   AdSlot,
   AdminProfile,
@@ -566,12 +565,6 @@ export function getDemoDashboardData(role: AppRole): DashboardData {
     timeOffRequests: role === "employee"
       ? timeOffRequests.filter((request) => request.user_id === currentUser.id)
       : timeOffRequests,
-    supervisorCalendarTimeOff: role === "supervisor"
-      ? timeOffRequests.filter((request) =>
-          request.status === "approved" &&
-          users.some((user) => user.id === request.user_id && user.role === "supervisor")
-        ).map(toCalendarTimeOffEntry)
-      : [],
     oceanAcademyBlackouts: [],
     reviewableTimeOffRequestIds: [],
     requestViews: [],

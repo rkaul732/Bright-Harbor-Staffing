@@ -35,6 +35,7 @@ import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
 import type {
   AdminProfile,
   AppRole,
+  CalendarTimeOffEntry,
   DashboardData,
   ProgramName,
   ShiftPost,
@@ -169,11 +170,13 @@ function filterDashboardDataByProgram(
 export function SupervisorDashboard({
   data,
   role = "supervisor",
-  showAdminModeration = false
+  showAdminModeration = false,
+  approvedCalendarTimeOff = []
 }: {
   data: DashboardData;
   role?: AppRole;
   showAdminModeration?: boolean;
+  approvedCalendarTimeOff?: CalendarTimeOffEntry[];
 }) {
   const allShifts = sortShifts(data.shifts);
   const openShifts = allShifts.filter((shift) => shift.status === "open");
@@ -191,6 +194,7 @@ export function SupervisorDashboard({
         data={data}
         role={role}
         showAdminModeration={showAdminModeration || role === "supervisor"}
+        approvedCalendarTimeOff={approvedCalendarTimeOff}
       />
     );
   }
@@ -330,11 +334,13 @@ export function SupervisorDashboard({
 function AdminDashboardHome({
   data,
   role,
-  showAdminModeration
+  showAdminModeration,
+  approvedCalendarTimeOff
 }: {
   data: DashboardData;
   role: AppRole;
   showAdminModeration: boolean;
+  approvedCalendarTimeOff: CalendarTimeOffEntry[];
 }) {
   const programOptions = useMemo(() => programOptionsForData(data), [data]);
   const [programFilter, setProgramFilter] = useState<ProgramName | "all">("all");
@@ -351,12 +357,6 @@ function AdminDashboardHome({
     () => filterDashboardDataByProgram(data, programFilter),
     [data, programFilter]
   );
-  const calendarTimeOffRequests = [
-    ...new Map([
-      ...visibleData.timeOffRequests.filter((request) => request.status === "approved"),
-      ...data.supervisorCalendarTimeOff
-    ].map((request) => [request.id, request] as const)).values()
-  ];
   const visibleAllShifts = sortShifts(visibleData.shifts);
   const codeRedSupervisor = role === "supervisor" && data.supervisorProfiles.some(
     (profile) => profile.user_id === data.currentUser.id && profile.status === "approved" && profile.program_names.includes(CODE_RED_BLUE_PROGRAM)
@@ -528,7 +528,10 @@ function AdminDashboardHome({
             <CalendarBoard
               title="Team Schedule"
               shifts={codeRedSupervisor ? otherVisibleShifts : visibleAllShifts}
-              timeOffRequests={calendarTimeOffRequests}
+              timeOffRequests={approvedCalendarTimeOff}
+              teamProgramNames={programFilter === "all" ? programOptions : getRelatedProgramNames(programFilter)}
+              showTimeOffView
+              allowAllAgencyView={role === "supervisor"}
               blackouts={visibleData.oceanAcademyBlackouts}
               showByNameView
               initialMode="by-name"

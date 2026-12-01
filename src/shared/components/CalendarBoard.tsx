@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
-import { getProgramLabel, LOCATIONS } from "@/shared/lib/constants";
+import { getProgramLabel, getRelatedProgramNames, LOCATIONS } from "@/shared/lib/constants";
 import {
   addMonths,
   formatLongDate,
@@ -23,6 +23,7 @@ import type {
   CalendarTimeOffEntry,
   LocationName,
   OceanAcademyBlackout,
+  ProgramName,
   ShiftPost
 } from "@/shared/types/domain";
 
@@ -71,6 +72,9 @@ export function CalendarBoard({
   emptyLabel = "No shifts for this date.",
   actions,
   timeOffRequests = [],
+  teamProgramNames = [],
+  showTimeOffView = false,
+  allowAllAgencyView = false,
   blackouts = [],
   showByNameView = false,
   initialMode = "month",
@@ -84,6 +88,9 @@ export function CalendarBoard({
   emptyLabel?: string;
   actions?: (shift: ShiftPost) => React.ReactNode;
   timeOffRequests?: CalendarTimeOffEntry[];
+  teamProgramNames?: ProgramName[];
+  showTimeOffView?: boolean;
+  allowAllAgencyView?: boolean;
   blackouts?: OceanAcademyBlackout[];
   showByNameView?: boolean;
   initialMode?: CalendarViewMode;
@@ -98,16 +105,30 @@ export function CalendarBoard({
   const [monthDate, setMonthDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [location, setLocation] = useState<LocationName | "all">("all");
+  const [timeOffView, setTimeOffView] = useState<"team" | "supervisors" | "all-agency">("team");
 
   const filteredShifts = useMemo(() => {
-    return shifts.filter((shift) => location === "all" || shift.location_name === location);
-  }, [location, shifts]);
+    return timeOffView === "team" || !showTimeOffView
+      ? shifts.filter((shift) => location === "all" || shift.location_name === location)
+      : [];
+  }, [location, shifts, showTimeOffView, timeOffView]);
+
+  const teamPrograms = new Set(teamProgramNames.flatMap(getRelatedProgramNames));
+  const visibleTimeOffRequests = timeOffRequests.filter((request) =>
+    request.status === "approved" && (
+      !showTimeOffView || timeOffView === "all-agency" && allowAllAgencyView ||
+      timeOffView === "supervisors" && request.isSupervisor ||
+      timeOffView === "team" && teamPrograms.has(request.program_name)
+    )
+  );
+  const visibleBlackouts = useMemo(
+    () => timeOffView === "team" || !showTimeOffView ? blackouts : [],
+    [blackouts, showTimeOffView, timeOffView]
+  );
 
   const timeOffByDate = useMemo(() => {
     const byDate = new Map<string, CalendarTimeOffEntry[]>();
-    const visibleRequests = timeOffRequests.filter((request) => request.status === "approved");
-
-    visibleRequests.forEach((request) => {
+    visibleTimeOffRequests.forEach((request) => {
       getTimeOffDates(request).forEach((date) => {
         const requests = byDate.get(date) ?? [];
         requests.push(request);
@@ -125,17 +146,17 @@ export function CalendarBoard({
     });
 
     return byDate;
-  }, [timeOffRequests]);
+  }, [visibleTimeOffRequests]);
 
   const dayShifts = filteredShifts.filter((shift) => shift.shift_date === selectedDate);
   const dayTimeOff = timeOffByDate.get(selectedDate) ?? [];
   const blackoutByDate = useMemo(() => {
     const byDate = new Map<string, OceanAcademyBlackout[]>();
-    blackouts.forEach((blackout) => datesInRange(blackout.start_date, blackout.end_date).forEach((date) => {
+    visibleBlackouts.forEach((blackout) => datesInRange(blackout.start_date, blackout.end_date).forEach((date) => {
       byDate.set(date, [...(byDate.get(date) ?? []), blackout]);
     }));
     return byDate;
-  }, [blackouts]);
+  }, [visibleBlackouts]);
   const dayBlackouts = blackoutByDate.get(selectedDate) ?? [];
   const days = getMonthMatrix(monthDate);
 
@@ -155,6 +176,22 @@ export function CalendarBoard({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {headerAction}
+            {showTimeOffView ? (
+              <label className="relative inline-flex items-center gap-1.5 rounded-full border border-harbor-ocean/10 bg-white px-2.5 py-1 text-sm font-medium text-harbor-ocean shadow-line">
+                <span>View</span>
+                <select
+                  value={timeOffView}
+                  onChange={(event) => setTimeOffView(event.target.value as typeof timeOffView)}
+                  className="appearance-none bg-transparent pr-4 text-sm font-medium text-harbor-midnight outline-none"
+                  aria-label="View approved time off"
+                >
+                  <option value="team">My Team</option>
+                  <option value="supervisors">Supervisors</option>
+                  {allowAllAgencyView ? <option value="all-agency">All Agency</option> : null}
+                </select>
+                <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-harbor-ocean" aria-hidden="true" />
+              </label>
+            ) : null}
             <button
               type="button"
               onClick={() => setMode("month")}
@@ -197,7 +234,7 @@ export function CalendarBoard({
           </div>
         </div>
 
-        {mode !== "by-name" && !codeRedStaffing ? (
+        {mode !== "by-name" && !codeRedStaffing && (!showTimeOffView || timeOffView === "team") ? (
           <label className={cn("flex items-center gap-2 rounded-lg border border-harbor-ocean/10 bg-harbor-mist px-3 py-2 sm:max-w-xs", compact ? "mt-2" : "mt-4")}>
             <ListFilter className="h-4 w-4 text-harbor-ocean" aria-hidden="true" />
             <select
@@ -429,7 +466,7 @@ export function CalendarBoard({
 
           {dayBlackouts.length > 0 ? <div className="mb-4 space-y-2">{dayBlackouts.map((blackout) => <p key={blackout.id} className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-900">Ocean Academy blackout{blackout.note ? ` · ${blackout.note}` : ""}</p>)}</div> : null}
 
-          {dayShifts.length > 0 ? (
+          {timeOffView !== "team" && showTimeOffView ? null : dayShifts.length > 0 ? (
             <div className="grid gap-3 lg:grid-cols-2">
               {dayShifts.map((shift) => (
                 <ShiftCard key={shift.id} shift={shift} compact>
@@ -465,7 +502,9 @@ export function CalendarBoard({
           ) : null}
 
           <div className="mt-4 text-xs text-harbor-midnight/50">
-            Showing {dayShifts.length} shift{dayShifts.length === 1 ? "" : "s"} for{" "}
+            Showing {timeOffView === "team" || !showTimeOffView
+              ? `${dayShifts.length} shift${dayShifts.length === 1 ? "" : "s"}`
+              : `${dayTimeOff.length} approved time off ${dayTimeOff.length === 1 ? "entry" : "entries"}`} for{" "}
             {formatShortDate(selectedDate)}.
           </div>
         </div>
