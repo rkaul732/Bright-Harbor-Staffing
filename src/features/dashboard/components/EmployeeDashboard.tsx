@@ -38,7 +38,7 @@ import type {
   TimeOffRequest
 } from "@/shared/types/domain";
 
-type EmployeeModalKey = "post-shift" | "time-off" | "profile";
+type EmployeeModalKey = "post-shift" | "time-off" | "profile" | "approved-time-off";
 
 function getEmployeeScheduledShifts(data: DashboardData) {
   const approvedShiftIds = data.requests
@@ -200,6 +200,16 @@ export function EmployeeDashboard({
   const pendingTimeOffRequests = myTimeOffRequests
     .filter((request) => request.status === "pending_supervisor_approval")
     .sort((first, second) => second.created_at.localeCompare(first.created_at));
+  const approvedTimeOffRequests = myTimeOffRequests
+    .filter((request) => request.status === "approved")
+    .sort((first, second) => {
+      const firstIsUpcoming = first.end_date >= todayEasternISO();
+      const secondIsUpcoming = second.end_date >= todayEasternISO();
+      if (firstIsUpcoming !== secondIsUpcoming) return firstIsUpcoming ? -1 : 1;
+      return firstIsUpcoming
+        ? first.start_date.localeCompare(second.start_date)
+        : second.start_date.localeCompare(first.start_date);
+    });
   const recentTimeOffRequests = [
     ...pendingTimeOffRequests,
     ...myTimeOffRequests
@@ -239,6 +249,7 @@ export function EmployeeDashboard({
       <EmployeeRequestOverview
         requests={myTimeOffRequests}
         programLabel={approvedTimeOffProgramNames.length ? approvedTimeOffProgramNames.join(", ") : "awaiting program approval"}
+        onApprovedClick={() => setActiveModal("approved-time-off")}
         onRequestTimeOff={() => {
           setTimeOffStartDate("");
           setTimeOffProgramName(undefined);
@@ -276,6 +287,22 @@ export function EmployeeDashboard({
           />
         ) : null}
       </div>
+
+      <EmployeeWidgetModal
+        title="Approved Time Off"
+        eyebrow="Your approved requests"
+        maxWidth="compact"
+        open={activeModal === "approved-time-off"}
+        onClose={() => setActiveModal(null)}
+      >
+        <div className="grid gap-3">
+          {approvedTimeOffRequests.length > 0 ? (
+            approvedTimeOffRequests.map((request) => <TimeOffCard key={request.id} request={request} />)
+          ) : (
+            <p className="text-sm text-harbor-midnight/65">You have no approved time off requests.</p>
+          )}
+        </div>
+      </EmployeeWidgetModal>
 
       <EmployeeWidgetModal
         title="Post Shift"
@@ -334,10 +361,12 @@ export function EmployeeDashboard({
 function EmployeeRequestOverview({
   requests,
   programLabel,
+  onApprovedClick,
   onRequestTimeOff
 }: {
   requests: TimeOffRequest[];
   programLabel: string;
+  onApprovedClick: () => void;
   onRequestTimeOff: () => void;
 }) {
   const pending = requests.filter(
@@ -385,6 +414,7 @@ function EmployeeRequestOverview({
             label="Approved"
             value={approved}
             detail="Confirmed time off"
+            onClick={onApprovedClick}
           />
           <EmployeeQueueMetric
             icon={CalendarX}
@@ -420,15 +450,16 @@ function EmployeeQueueMetric({
   icon: Icon,
   label,
   value,
-  detail
+  detail,
+  onClick
 }: {
   icon: typeof CalendarClock;
   label: string;
   value: number;
   detail: string;
+  onClick?: () => void;
 }) {
-  return (
-    <div className="rounded-xl border border-harbor-ocean/10 bg-harbor-mist/45 p-4">
+  const content = <>
       <div className="flex items-center justify-between gap-2">
         <p className="text-xs font-medium uppercase tracking-[0.06em] text-harbor-midnight/55">
           {label}
@@ -437,8 +468,13 @@ function EmployeeQueueMetric({
       </div>
       <p className="mt-2 text-3xl font-semibold text-harbor-midnight">{value}</p>
       <p className="mt-1 text-xs text-harbor-midnight/55">{detail}</p>
-    </div>
-  );
+  </>;
+  const className = "rounded-xl border border-harbor-ocean/10 bg-harbor-mist/45 p-4 text-left";
+  return onClick ? (
+    <button type="button" onClick={onClick} className={`${className} transition hover:border-harbor-sky hover:bg-harbor-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-harbor-ocean`} aria-label="View approved time off requests">
+      {content}
+    </button>
+  ) : <div className={className}>{content}</div>;
 }
 
 function EmployeeRightMenu({
@@ -625,8 +661,8 @@ function TimeOffCard({ request }: { request: TimeOffRequest }) {
           {request.review_comment}
         </p>
       ) : null}
-      {request.status === "pending_supervisor_approval" ? (
-        <RescindTimeOffRequestControl requestId={request.id} />
+      {request.status === "pending_supervisor_approval" || request.status === "approved" ? (
+        <RescindTimeOffRequestControl requestId={request.id} status={request.status} />
       ) : null}
     </article>
   );

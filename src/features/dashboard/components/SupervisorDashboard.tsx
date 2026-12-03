@@ -486,7 +486,7 @@ function AdminDashboardHome({
                 <p className="text-sm font-medium text-harbor-midnight">{getTimeOffTypeLabel(request.leave_type)}</p>
                 <p className="mt-1 text-sm text-harbor-midnight/65">{formatTimeOffSchedule(request)}</p>
                 <p className="mt-1 text-sm text-harbor-midnight/65">{getProgramLabel(request.program_name)}</p>
-                <RescindTimeOffRequestControl requestId={request.id} />
+                <RescindTimeOffRequestControl requestId={request.id} status="pending_supervisor_approval" />
               </article>
             ))}
           </div>

@@ -5,7 +5,7 @@ import { CalendarPlus, Check, X } from "lucide-react";
 import {
   adminAddOutOfOfficeAction,
   addOceanAcademyBlackoutAction,
-  rescindPendingTimeOffRequestAction,
+  rescindTimeOffRequestAction,
   submitTimeOffRequestAction,
   updateTimeOffRequestStatusAction
 } from "@/app/actions";
@@ -19,9 +19,9 @@ import type { AppRole, OceanAcademyBlackout, ProgramName, TimeOffRequest, TimeOf
 
 const initialState = { ok: false, message: "" };
 
-export function RescindTimeOffRequestControl({ requestId }: { requestId: string }) {
+export function RescindTimeOffRequestControl({ requestId, status }: { requestId: string; status: "pending_supervisor_approval" | "approved" }) {
   const [confirming, setConfirming] = useState(false);
-  const [state, action] = useActionState(rescindPendingTimeOffRequestAction, initialState);
+  const [state, action] = useActionState(rescindTimeOffRequestAction, initialState);
 
   return (
     <div className="mt-3">
@@ -37,7 +37,11 @@ export function RescindTimeOffRequestControl({ requestId }: { requestId: string 
       {confirming && !state.ok ? (
         <form action={action} className="rounded-lg border border-red-200 bg-red-50 p-3">
           <input type="hidden" name="request_id" value={requestId} />
-          <p className="text-sm text-red-900">Rescind this pending time off request?</p>
+          <p className="text-sm text-red-900">
+            {status === "approved"
+              ? "Rescind this approved time off? It will be removed from calendars."
+              : "Rescind this pending time off request?"}
+          </p>
           <div className="mt-3 flex flex-wrap gap-2">
             <SubmitButton variant="secondary" className="!px-3 !py-1.5 !text-sm">
               Confirm rescind
