@@ -14,6 +14,7 @@ import { getApprovedCalendarTimeOffForViewer } from "@/shared/lib/calendar-time-
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { getTeamTimeOffDatesForCalendar } from "@/shared/lib/team-time-off.server";
+import { getOwnTimeOffProgramNames } from "@/shared/lib/own-time-off-programs";
 import type { AppRole, Notification, RequestView, SavedShift } from "@/shared/types/domain";
 
 export const dynamic = "force-dynamic";
@@ -123,10 +124,10 @@ export default async function ViewAsPage({
   const previewCalendarTimeOff = ["employee", "supervisor", "admin"].includes(screen)
     ? await getApprovedCalendarTimeOffForViewer(previewData)
     : [];
-  const previewTeamAvailability = screen === "employee" && member.role === "employee"
+  const previewTeamAvailability = screen === "employee"
     ? await getTeamTimeOffDatesForCalendar(
         member.id,
-        data.workerProfiles.find((profile) => profile.user_id === member.id)?.approved_program_names ?? []
+        getOwnTimeOffProgramNames(previewData)
       )
     : { dates: [], available: true };
   const memberUrl = `/view-as?member=${encodeURIComponent(member.id)}`;

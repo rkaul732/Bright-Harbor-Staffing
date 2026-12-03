@@ -29,6 +29,7 @@ import {
 } from "@/features/dashboard/components/MyCalendarBoard";
 import { parseLocalDate, sortShifts, todayEasternISO, todayISO } from "@/shared/lib/dates";
 import { formatTimeOffHours, formatTimeOffSchedule, getTimeOffTypeLabel } from "@/shared/lib/time-off";
+import { getOwnTimeOffProgramNames } from "@/shared/lib/own-time-off-programs";
 import type { TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import type {
   CalendarTimeOffEntry,
@@ -97,14 +98,16 @@ export function EmployeeDashboard({
   const profile = data.workerProfiles.find(
     (workerProfile) => workerProfile.user_id === data.currentUser.id
   );
-  const selectedProgramNames = getProfileProgramNames(profile);
-  const approvedTimeOffProgramNames = profile?.approved_program_names ?? selectedProgramNames;
+  const approvedTimeOffProgramNames = getOwnTimeOffProgramNames(data);
+  const selectedProgramNames = data.currentUser.role === "employee"
+    ? getProfileProgramNames(profile)
+    : approvedTimeOffProgramNames;
   const calendarProgramNames = [...new Set([...selectedProgramNames, ...approvedTimeOffProgramNames])];
   const pendingProgramChange = profile?.status === "pending";
   const programLabel = selectedProgramNames.length
     ? selectedProgramNames.join(", ")
     : "No programs selected";
-  const canExchangeShifts = canUseShiftExchange(selectedProgramNames);
+  const canExchangeShifts = data.currentUser.role === "employee" && canUseShiftExchange(selectedProgramNames);
   const visibleShifts = data.shifts.filter((shift) =>
     isInSelectedPrograms(shift.program_name, selectedProgramNames)
   );
