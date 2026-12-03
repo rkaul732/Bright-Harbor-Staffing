@@ -104,6 +104,7 @@ export function MyCalendarBoard({
   const [program, setProgram] = useState<ProgramName | "all">("all");
   const [showOpenShifts, setShowOpenShifts] = useState(false);
   const [timeOffView, setTimeOffView] = useState<"team" | "supervisors">("team");
+  const [selectedEvent, setSelectedEvent] = useState<MyCalendarEvent | null>(null);
 
   const visibleProgramNames = programNames.length ? programNames : PROGRAMS;
   const teamPrograms = new Set(teamProgramNames.flatMap(getRelatedProgramNames));
@@ -275,32 +276,38 @@ export function MyCalendarBoard({
               const dateOpenShifts = getOpenShiftsForDate(day.iso);
 
               return (
-                <button
+                <div
                   key={day.iso}
-                  type="button"
-                  aria-label={onRequestTimeOff && !showOpenShifts ? `Request time off for ${formatLongDate(day.iso)}` : undefined}
-                  onClick={() => {
-                    setSelectedDate(day.iso);
-                    if (onRequestTimeOff && !showOpenShifts) {
-                      onRequestTimeOff(day.iso, program === "all" ? undefined : program);
-                    } else {
-                      setMode("day");
-                    }
-                  }}
                   className={cn(
-                    "flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden bg-white p-1.5 text-left transition hover:bg-harbor-mist sm:p-2",
+                    "relative flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden bg-white p-1.5 text-left sm:p-2",
                     !day.isCurrentMonth && "bg-white/60 text-harbor-midnight/40",
                     selectedDate === day.iso && "ring-2 ring-inset ring-harbor-sky",
                     day.isToday && "bg-harbor-lemon/30"
                   )}
                 >
-                  <span className="self-start text-xs font-medium leading-none">{day.date.getDate()}</span>
-                  <div className="mt-2 w-full min-w-0 space-y-1 overflow-hidden">
+                  <button
+                    type="button"
+                    aria-label={onRequestTimeOff && !showOpenShifts ? `Request time off for ${formatLongDate(day.iso)}` : `View ${formatLongDate(day.iso)}`}
+                    onClick={() => {
+                      setSelectedDate(day.iso);
+                      if (onRequestTimeOff && !showOpenShifts) {
+                        onRequestTimeOff(day.iso, program === "all" ? undefined : program);
+                      } else {
+                        setMode("day");
+                      }
+                    }}
+                    className="absolute inset-0 z-0 hover:bg-harbor-mist/60"
+                  />
+                  <span className="pointer-events-none relative z-10 self-start text-xs font-medium leading-none">{day.date.getDate()}</span>
+                  <div className="pointer-events-none relative z-10 mt-2 w-full min-w-0 space-y-1 overflow-hidden">
                     {dateEvents.slice(0, 2).map((event) => (
-                      <span
+                      <button
+                        type="button"
                         key={`${event.id}-${day.iso}`}
+                        onClick={() => setSelectedEvent(event)}
+                        aria-label={`View details for ${event.title} on ${formatLongDate(day.iso)}`}
                         className={cn(
-                          "block max-w-full truncate rounded-md px-2 py-1 text-[11px] text-harbor-midnight",
+                          "pointer-events-auto block max-w-full truncate rounded-md px-2 py-1 text-left text-[11px] text-harbor-midnight hover:ring-2 hover:ring-harbor-ocean/30",
                           event.kind === "time_off"
                             ? "bg-harbor-lemon/75"
                             : event.kind === "blackout"
@@ -313,7 +320,7 @@ export function MyCalendarBoard({
                         )}
                       >
                         {getProgramLabel(event.program_name)}: {event.kind === "team_time_off" || event.kind === "time_off" ? event.title : getKindLabel(event.kind)}{event.timeRange ? ` · ${event.timeRange}` : ""}
-                      </span>
+                      </button>
                     ))}
                     {showOpenShifts && dateOpenShifts.length > 0 ? (
                       <span className="block max-w-full truncate rounded-md bg-harbor-sky/15 px-2 py-1 text-[11px] text-harbor-midnight">
@@ -328,7 +335,7 @@ export function MyCalendarBoard({
                       </span>
                     ) : null}
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
@@ -357,10 +364,12 @@ export function MyCalendarBoard({
           ) : dayEvents.length > 0 ? (
             <div className="grid gap-3 lg:grid-cols-2">
               {dayEvents.map((event) => (
-                <article
+                <button
+                  type="button"
                   key={event.id}
+                  onClick={() => setSelectedEvent(event)}
                   className={cn(
-                    "rounded-lg border p-4 shadow-line",
+                    "rounded-lg border p-4 text-left shadow-line hover:ring-2 hover:ring-harbor-ocean/20",
                     event.kind === "blackout" ? "border-red-200 bg-red-50" : event.kind === "team_time_off" ? "border-orange-200 bg-orange-50" : "border-harbor-ocean/10 bg-white"
                   )}
                 >
@@ -382,7 +391,7 @@ export function MyCalendarBoard({
                       {event.note}
                     </p>
                   ) : null}
-                </article>
+                </button>
               ))}
             </div>
           ) : (
@@ -411,6 +420,22 @@ export function MyCalendarBoard({
 
       {showOpenShifts ? (
         <OpenShiftsPanel shifts={selectedOpenShifts} selectedDate={selectedDate} />
+      ) : null}
+      {selectedEvent ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/55 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedEvent(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="calendar-event-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <p className="label">{getKindLabel(selectedEvent.kind)}</p>
+            <h3 id="calendar-event-title" className="mt-1 text-xl font-semibold text-harbor-midnight">{selectedEvent.title}</h3>
+            <dl className="mt-4 space-y-2 text-sm text-harbor-midnight">
+              <div><dt className="font-semibold">Program</dt><dd>{getProgramLabel(selectedEvent.program_name)}</dd></div>
+              <div><dt className="font-semibold">Date{selectedEvent.endDate && selectedEvent.endDate !== selectedEvent.date ? "s" : ""}</dt><dd>{formatLongDate(selectedEvent.date)}{selectedEvent.endDate && selectedEvent.endDate !== selectedEvent.date ? ` – ${formatLongDate(selectedEvent.endDate)}` : ""}</dd></div>
+              {getEventTime(selectedEvent) ? <div><dt className="font-semibold">Time</dt><dd>{getEventTime(selectedEvent)}</dd></div> : null}
+              {selectedEvent.status ? <div><dt className="font-semibold">Status</dt><dd className="capitalize">{selectedEvent.status.replaceAll("_", " ")}</dd></div> : null}
+              {selectedEvent.note ? <div><dt className="font-semibold">Notes</dt><dd>{selectedEvent.note}</dd></div> : null}
+            </dl>
+            <button type="button" className="primary-button mt-5 w-full" onClick={() => setSelectedEvent(null)}>Close</button>
+          </div>
+        </div>
       ) : null}
     </section>
   );

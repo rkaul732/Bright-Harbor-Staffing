@@ -146,7 +146,10 @@ export function TimeOffRequestForm({
         <label className="block">
           <span className="label">Time off type</span>
           <select name="leave_type" value={leaveType} onChange={(event) => setLeaveType(event.target.value as TimeOffType)} className="field mt-1.5" required>
-            {programName === "Ocean Academy" ? <option value="personal">Personal</option> : <option value="vacation">Vacation</option>}
+            {programName === "Ocean Academy" ? <>
+              <option value="personal">Personal time</option>
+              <option value="birthday">Birthday</option>
+            </> : <option value="vacation">Vacation</option>}
             <option value="sick">{programName === "Ocean Academy" ? "Sick" : "Sick time"}</option>
           </select>
         </label>

@@ -5,7 +5,8 @@ type TimeOffDetails = Pick<TimeOffRequest, "start_date" | "end_date" | "start_ti
 
 export function getTimeOffTypeLabel(type: TimeOffType | null | undefined) {
   if (type === "vacation") return "Vacation";
-  if (type === "personal") return "Personal";
+  if (type === "personal") return "Personal time";
+  if (type === "birthday") return "Birthday";
   if (type === "sick") return "Sick time";
   return "Time off";
 }

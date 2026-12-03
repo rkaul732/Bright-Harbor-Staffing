@@ -107,6 +107,7 @@ export function CalendarBoard({
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [location, setLocation] = useState<LocationName | "all">("all");
   const [timeOffView, setTimeOffView] = useState<"team" | "supervisors" | "all-agency">("team");
+  const [selectedTimeOff, setSelectedTimeOff] = useState<CalendarTimeOffEntry | null>(null);
 
   const filteredShifts = useMemo(() => {
     return timeOffView === "team" || !showTimeOffView
@@ -291,15 +292,10 @@ export function CalendarBoard({
                 : staffing === "full" ? "Fully staffed" : "No shifts";
 
             return (
-              <button
+              <div
                 key={day.iso}
-                type="button"
-                aria-label={onRequestTimeOff
-                  ? `Request time off for ${formatLongDate(day.iso)}${codeRedStaffing ? `: ${staffingLabel}` : ""}`
-                  : codeRedStaffing ? `${formatLongDate(day.iso)}: ${staffingLabel}` : undefined}
-                onClick={() => selectCalendarDate(day.iso)}
                 className={cn(
-                  "flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden text-left transition",
+                  "relative flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden text-left",
                   codeRedStaffing
                     ? staffing === "unfilled" ? "bg-red-100 text-red-900 hover:bg-red-200"
                       : staffing === "partial" ? "bg-orange-100 text-orange-900 hover:bg-orange-200"
@@ -312,7 +308,12 @@ export function CalendarBoard({
                   day.isToday && !codeRedStaffing && "bg-harbor-lemon/30"
                 )}
               >
-                <div className="flex w-full items-start justify-between gap-1">
+                <button type="button" aria-label={onRequestTimeOff
+                  ? `Request time off for ${formatLongDate(day.iso)}${codeRedStaffing ? `: ${staffingLabel}` : ""}`
+                  : `View ${formatLongDate(day.iso)}${codeRedStaffing ? `: ${staffingLabel}` : ""}`}
+                  onClick={() => selectCalendarDate(day.iso)}
+                  className="absolute inset-0 z-0 hover:bg-harbor-mist/40" />
+                <div className="pointer-events-none relative z-10 flex w-full items-start justify-between gap-1">
                   <span className="self-start text-xs font-medium leading-none">{day.date.getDate()}</span>
                   {codeRedStaffing ? (
                     <span className="truncate text-[10px] font-semibold leading-none">{staffingLabel}</span>
@@ -322,7 +323,7 @@ export function CalendarBoard({
                     </span>
                   ) : null}
                 </div>
-                <div className={cn("w-full min-w-0 space-y-1 overflow-hidden", compact ? "mt-1" : "mt-2")}>
+                <div className={cn("pointer-events-none relative z-10 w-full min-w-0 space-y-1 overflow-hidden", compact ? "mt-1" : "mt-2")}>
                   {dateBlackouts.length > 0 ? <span className="block max-w-full truncate rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-900" title={dateBlackouts.map((item) => item.note || "Ocean Academy blackout").join("; ")}>Ocean Academy · Blackout</span> : null}
                   {dateShifts.map((shift) => (
                     <span
@@ -336,13 +337,16 @@ export function CalendarBoard({
                     </span>
                   ))}
                   {visibleTimeOff.map((request) => (
-                    <span
+                    <button
+                      type="button"
                       key={`time-off-${request.id}`}
+                      onClick={() => setSelectedTimeOff(request)}
+                      aria-label={`View approved time off for ${request.employee_name}`}
                       title={`${request.employee_name} · ${getProgramLabel(request.program_name)} · Approved ${request.isSupervisor ? "supervisor " : ""}time off${formatTimeOffHours(request) ? ` · ${formatTimeOffHours(request)}` : ""}`}
-                      className={cn("block max-w-full truncate rounded-md border px-2 py-1 text-[11px]", approvedTimeOffClass)}
+                      className={cn("pointer-events-auto block max-w-full truncate rounded-md border px-2 py-1 text-left text-[11px] hover:ring-2 hover:ring-harbor-ocean/30", approvedTimeOffClass)}
                     >
                       {request.employee_name} · {formatTimeOffHours(request) ?? (request.isSupervisor ? "Supervisor off" : "Off")}
-                    </span>
+                    </button>
                   ))}
                   {dateShifts.length < allDateShifts.length ? (
                     <span className="flex items-center gap-1 text-[11px] font-medium text-harbor-ocean">
@@ -357,7 +361,7 @@ export function CalendarBoard({
                     </span>
                   ) : null}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -376,32 +380,33 @@ export function CalendarBoard({
             const visibleRequests = requests.slice(0, compact ? 2 : 3);
 
             return (
-              <button
+              <div
                 key={day.iso}
-                type="button"
-                aria-label={onRequestTimeOff ? `Request time off for ${formatLongDate(day.iso)}` : undefined}
-                onClick={() => selectCalendarDate(day.iso)}
                 className={cn(
-                  "flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden bg-white text-left transition hover:bg-harbor-mist",
+                  "relative flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden bg-white text-left",
                   compact ? "p-1" : "p-1.5 sm:p-2",
                   !day.isCurrentMonth && "bg-white/60 text-harbor-midnight/40",
                   selectedDate === day.iso && "ring-2 ring-inset ring-harbor-sky",
                   day.isToday && "bg-harbor-lemon/30"
                 )}
               >
-                <span className="self-start text-xs font-medium leading-none">{day.date.getDate()}</span>
-                <div className={cn("w-full min-w-0 space-y-1 overflow-hidden", compact ? "mt-1" : "mt-2")}>
+                <button type="button" aria-label={onRequestTimeOff ? `Request time off for ${formatLongDate(day.iso)}` : `View ${formatLongDate(day.iso)}`} onClick={() => selectCalendarDate(day.iso)} className="absolute inset-0 z-0 hover:bg-harbor-mist/60" />
+                <span className="pointer-events-none relative z-10 self-start text-xs font-medium leading-none">{day.date.getDate()}</span>
+                <div className={cn("pointer-events-none relative z-10 w-full min-w-0 space-y-1 overflow-hidden", compact ? "mt-1" : "mt-2")}>
                   {dateBlackouts.length > 0 ? <span className="block max-w-full truncate rounded-md border border-red-200 bg-red-50 px-2 py-1 text-[11px] font-semibold text-red-900">Ocean Academy · Blackout</span> : null}
                   {visibleRequests.map((request) => (
-                    <span
+                    <button
+                      type="button"
                       key={`${request.id}-${day.iso}`}
+                      onClick={() => setSelectedTimeOff(request)}
+                      aria-label={`View approved time off for ${request.employee_name}`}
                       className={cn(
-                        "block max-w-full truncate rounded-md border px-2 py-1 text-[11px]",
+                        "pointer-events-auto block max-w-full truncate rounded-md border px-2 py-1 text-left text-[11px] hover:ring-2 hover:ring-harbor-ocean/30",
                         approvedTimeOffClass
                       )}
                     >
                       {request.employee_name} · {formatTimeOffHours(request) ?? (request.isSupervisor ? "Supervisor off" : "Off")}
-                    </span>
+                    </button>
                   ))}
                   {visibleRequests.length < requests.length ? (
                     <span className="flex items-center gap-1 text-[11px] font-medium text-harbor-ocean">
@@ -410,7 +415,7 @@ export function CalendarBoard({
                     </span>
                   ) : null}
                 </div>
-              </button>
+              </div>
             );
           })}
         </div>
@@ -495,11 +500,13 @@ export function CalendarBoard({
               {dayTimeOff.length > 0 ? (
                 <ul className="mt-2 grid gap-2 sm:grid-cols-2">
                   {dayTimeOff.map((request) => (
-                    <li key={request.id} className={cn("rounded-lg border px-3 py-2 text-sm", approvedTimeOffClass)}>
-                      <span className="block font-semibold">{request.employee_name}</span>
-                      <span className="block text-xs">{getProgramLabel(request.program_name)}</span>
-                      {formatTimeOffHours(request) ? <span className="block text-xs">{formatTimeOffHours(request)}</span> : null}
-                      {request.isSupervisor ? <span className="block text-xs">Supervisor</span> : null}
+                    <li key={request.id}>
+                      <button type="button" onClick={() => setSelectedTimeOff(request)} className={cn("w-full rounded-lg border px-3 py-2 text-left text-sm hover:ring-2 hover:ring-harbor-ocean/30", approvedTimeOffClass)}>
+                        <span className="block font-semibold">{request.employee_name}</span>
+                        <span className="block text-xs">{getProgramLabel(request.program_name)}</span>
+                        {formatTimeOffHours(request) ? <span className="block text-xs">{formatTimeOffHours(request)}</span> : null}
+                        {request.isSupervisor ? <span className="block text-xs">Supervisor</span> : null}
+                      </button>
                     </li>
                   ))}
                 </ul>
@@ -517,6 +524,21 @@ export function CalendarBoard({
           </div>
         </div>
       )}
+      {selectedTimeOff ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/55 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setSelectedTimeOff(null); }}>
+          <div role="dialog" aria-modal="true" aria-labelledby="calendar-time-off-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <p className="label">Approved time off</p>
+            <h3 id="calendar-time-off-title" className="mt-1 text-xl font-semibold text-harbor-midnight">{selectedTimeOff.employee_name}</h3>
+            <dl className="mt-4 space-y-2 text-sm text-harbor-midnight">
+              <div><dt className="font-semibold">Program</dt><dd>{getProgramLabel(selectedTimeOff.program_name)}</dd></div>
+              <div><dt className="font-semibold">Date{selectedTimeOff.start_date !== selectedTimeOff.end_date ? "s" : ""}</dt><dd>{formatLongDate(selectedTimeOff.start_date)}{selectedTimeOff.start_date !== selectedTimeOff.end_date ? ` – ${formatLongDate(selectedTimeOff.end_date)}` : ""}</dd></div>
+              {formatTimeOffHours(selectedTimeOff) ? <div><dt className="font-semibold">Time</dt><dd>{formatTimeOffHours(selectedTimeOff)}</dd></div> : null}
+              {selectedTimeOff.isSupervisor ? <div><dt className="font-semibold">Account type</dt><dd>Supervisor</dd></div> : null}
+            </dl>
+            <button type="button" className="primary-button mt-5 w-full" onClick={() => setSelectedTimeOff(null)}>Close</button>
+          </div>
+        </div>
+      ) : null}
     </section>
   );
 }

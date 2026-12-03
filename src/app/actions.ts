@@ -22,6 +22,7 @@ import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/l
 import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } from "@/shared/lib/password";
 import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
 import { getTimeOffTypeLabel } from "@/shared/lib/time-off";
+import { isHelenRebeccaOceanReviewException } from "@/shared/lib/ocean-review-exception.server";
 import { datesInRange, hasTeamTimeOffCoordination, teamTimeOffSelectionKey } from "@/shared/lib/team-time-off";
 import { getApprovedTeamTimeOffOverlap } from "@/shared/lib/team-time-off.server";
 import { escapeEmailHtml, sendDecisionEmail, sendSubmissionEmail } from "@/shared/lib/decision-email";
@@ -642,7 +643,7 @@ async function sendAutomatedTimeOffEmail({
     program_name: string;
     start_date: string;
     end_date: string;
-    leave_type?: "vacation" | "personal" | "sick" | null;
+    leave_type?: "vacation" | "personal" | "birthday" | "sick" | null;
     start_time?: string | null;
     end_time?: string | null;
     reason: string;
@@ -2264,7 +2265,7 @@ export async function submitTimeOffRequestAction(
       program_name: programSchema,
       start_date: dateSchema,
       end_date: dateSchema,
-      leave_type: z.enum(["vacation", "personal", "sick"]),
+      leave_type: z.enum(["vacation", "personal", "birthday", "sick"]),
       time_mode: z.enum(["full_day", "specific_hours"]),
       start_time: z.string(),
       end_time: z.string(),
@@ -2289,7 +2290,9 @@ export async function submitTimeOffRequestAction(
   }
 
   const { program_name: programName, leave_type: leaveType, time_mode: timeMode } = parsed.data;
-  if (programName === "Ocean Academy" ? leaveType === "vacation" : leaveType === "personal") {
+  if (programName === "Ocean Academy"
+    ? !["personal", "birthday", "sick"].includes(leaveType)
+    : !["vacation", "sick"].includes(leaveType)) {
     return { ok: false, message: "Choose a time off type available for this program." };
   }
   if (timeMode === "specific_hours") {
@@ -2588,17 +2591,23 @@ export async function updateTimeOffRequestStatusAction(
     return { ok: false, message: "You cannot review your own time off request." };
   }
 
-  const { data: isAssignedReviewer, error: reviewerError } = requestToReview.special_approval_requested
-    ? await supabase.rpc("current_reviewer_can_decide_ocean_special", { requester_id: requestToReview.user_id })
-    : await supabase.rpc("current_reviewer_can_decide_time_off", {
-        requester_id: requestToReview.user_id,
-        target_program: requestToReview.program_name
-      });
-  if (reviewerError) {
-    return { ok: false, message: reviewerError.message };
+  const helenRebeccaException = isHelenRebeccaOceanReviewException(user.id, requestToReview);
+  if (helenRebeccaException && status === "cancelled") {
+    return { ok: false, message: "This review can only approve or deny the request." };
   }
-  if (!isAssignedReviewer) {
-    return { ok: false, message: "Only the reviewer assigned to this request can decide it." };
+  if (!helenRebeccaException) {
+    const { data: isAssignedReviewer, error: reviewerError } = requestToReview.special_approval_requested
+      ? await supabase.rpc("current_reviewer_can_decide_ocean_special", { requester_id: requestToReview.user_id })
+      : await supabase.rpc("current_reviewer_can_decide_time_off", {
+          requester_id: requestToReview.user_id,
+          target_program: requestToReview.program_name
+        });
+    if (reviewerError) {
+      return { ok: false, message: reviewerError.message };
+    }
+    if (!isAssignedReviewer) {
+      return { ok: false, message: "Only the reviewer assigned to this request can decide it." };
+    }
   }
   const revisingDecision = requestToReview.status !== "pending_supervisor_approval";
   if (revisingDecision) {
@@ -2611,17 +2620,23 @@ export async function updateTimeOffRequestStatusAction(
     if (status === requestToReview.status) {
       return { ok: false, message: "This request already has that decision." };
     }
-    const { data: reviewableIds, error: reviewableError } = await supabase.rpc(
-      "current_reviewable_time_off_request_ids"
-    );
-    if (reviewableError || !reviewableIds?.includes(requestId)) {
-      return { ok: false, message: "You are not assigned to revise this completed request." };
+    if (!helenRebeccaException) {
+      const { data: reviewableIds, error: reviewableError } = await supabase.rpc(
+        "current_reviewable_time_off_request_ids"
+      );
+      if (reviewableError || !reviewableIds?.includes(requestId)) {
+        return { ok: false, message: "You are not assigned to revise this completed request." };
+      }
     }
   }
 
   const reviewedAt = new Date().toISOString();
 
-  const { data: updatedRequests, error } = await supabase
+  if (helenRebeccaException && !hasSupabaseServiceRoleKey()) {
+    return { ok: false, message: "This request cannot be reviewed right now. Please try again later." };
+  }
+  const decisionClient = helenRebeccaException ? createSupabaseAdminClient() : supabase;
+  const { data: updatedRequests, error } = await decisionClient
     .from("time_off_requests")
     .update({
       status: status as "approved" | "declined" | "cancelled",
@@ -2630,6 +2645,10 @@ export async function updateTimeOffRequestStatusAction(
       review_comment: reviewComment || null
     })
     .eq("id", requestId)
+    .eq("user_id", requestToReview.user_id)
+    .eq("program_name", requestToReview.program_name)
+    .eq("start_date", requestToReview.start_date)
+    .eq("end_date", requestToReview.end_date)
     .eq("status", requestToReview.status)
     .select("id");
 

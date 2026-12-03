@@ -3,6 +3,7 @@ import { getDemoDashboardData } from "@/shared/lib/demo-data";
 import { CODE_RED_BLUE_PROGRAM, CODE_RED_BLUE_SUPERVISOR_EMAIL, getRelatedProgramNames, normalizeAssignedProgramNames } from "@/shared/lib/constants";
 import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { createSupabaseServerClient } from "@/shared/lib/supabase/server";
+import { isHelenRebeccaOceanReviewException, REBECCA_OCEAN_DECEMBER_4_REQUEST_ID } from "@/shared/lib/ocean-review-exception.server";
 import type {
   AdSlot,
   AdminProfile,
@@ -302,7 +303,10 @@ export async function getDashboardData(role: AppRole): Promise<DashboardData> {
   const requests = (requestsResult.data ?? []) as ShiftRequest[];
   const timeOffRequests = (timeOffRequestsResult.data ?? []) as TimeOffRequest[];
   const oceanAcademyBlackouts = (blackoutsResult.data ?? []) as OceanAcademyBlackout[];
-  const reviewableTimeOffRequestIds = reviewableTimeOffResult.data ?? [];
+  const reviewableTimeOffRequestIds = [...(reviewableTimeOffResult.data ?? [])];
+  if (timeOffRequests.some((request) => isHelenRebeccaOceanReviewException(user.id, request))) {
+    reviewableTimeOffRequestIds.push(REBECCA_OCEAN_DECEMBER_4_REQUEST_ID);
+  }
   const requestViews = (requestViewsResult.data ?? []) as RequestView[];
   const messages = (messagesResult.data ?? []) as Message[];
   const savedShifts = (savedShiftsResult.data ?? []) as SavedShift[];
@@ -390,7 +394,8 @@ export function createMemberPreviewData(
     timeOffRequests: member.role === "supervisor"
       ? data.timeOffRequests.filter((request) =>
           request.user_id === member.id ||
-          data.users.find((user) => user.id === request.user_id)?.role === "employee"
+          data.users.find((user) => user.id === request.user_id)?.role === "employee" ||
+          isHelenRebeccaOceanReviewException(member.id, request)
         )
       : data.timeOffRequests,
     messages: member.role === "employee"
@@ -399,7 +404,11 @@ export function createMemberPreviewData(
     savedShifts: savedShifts.filter((shift) => shift.user_id === member.id),
     notifications: scopedNotifications,
     requestViews,
-    reviewableTimeOffRequestIds
+    reviewableTimeOffRequestIds: [
+      ...reviewableTimeOffRequestIds,
+      ...(data.timeOffRequests.some((request) => isHelenRebeccaOceanReviewException(member.id, request))
+        ? [REBECCA_OCEAN_DECEMBER_4_REQUEST_ID] : [])
+    ]
   };
   const scopedData = scopeDashboardDataForCurrentUser({
     ...memberCollections
