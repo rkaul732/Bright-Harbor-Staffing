@@ -30,6 +30,7 @@ import { CODE_RED_BLUE_PROGRAM, PROGRAMS, ROLE_LABELS, getProgramLabel, getRelat
 import { hasSuperAdminAccess } from "@/shared/lib/access";
 import { timeOffReviewerIds } from "@/shared/lib/time-off-routing";
 import { datesInRange } from "@/shared/lib/team-time-off";
+import { formatTimeOffSchedule, getTimeOffTypeLabel } from "@/shared/lib/time-off";
 import { isNewPendingRequest } from "@/features/dashboard/lib/request-status";
 import { createSupabaseBrowserClient } from "@/shared/lib/supabase/browser";
 import type {
@@ -482,10 +483,8 @@ function AdminDashboardHome({
           <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
             {ownPendingTimeOff.map((request) => (
               <article key={request.id} className="rounded-lg border border-harbor-ocean/10 bg-harbor-mist/40 p-4">
-                <p className="text-sm font-medium text-harbor-midnight">
-                  {formatLongDate(request.start_date)}
-                  {request.end_date !== request.start_date ? ` – ${formatLongDate(request.end_date)}` : ""}
-                </p>
+                <p className="text-sm font-medium text-harbor-midnight">{getTimeOffTypeLabel(request.leave_type)}</p>
+                <p className="mt-1 text-sm text-harbor-midnight/65">{formatTimeOffSchedule(request)}</p>
                 <p className="mt-1 text-sm text-harbor-midnight/65">{getProgramLabel(request.program_name)}</p>
                 <RescindTimeOffRequestControl requestId={request.id} />
               </article>
@@ -850,6 +849,9 @@ function AdminRequestsWorkspace({
         request.program_name,
         request.start_date,
         request.end_date,
+        request.leave_type,
+        request.start_time,
+        request.end_time,
         request.reason,
         request.status
       ]
@@ -958,12 +960,12 @@ function AdminRequestsWorkspace({
                         {role === "admin" && item.type === "time-off" && item.request.blackout_conflict ? <span title="Blackout Date" aria-label="Blackout Date" className="inline-flex rounded-md bg-red-100 p-1 text-red-700"><CalendarX className="h-4 w-4" aria-hidden="true" /></span> : null}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-harbor-midnight/80">{item.type === "shift" ? "Shift coverage" : "Time off"}</td>
+                    <td className="px-4 py-4 text-harbor-midnight/80">{item.type === "shift" ? "Shift coverage" : getTimeOffTypeLabel(item.request.leave_type)}</td>
                     <td className="px-4 py-4 text-harbor-midnight/80">{getProgramLabel(item.type === "shift" ? shift?.program_name ?? "" : item.request.program_name)}</td>
                     <td className="px-4 py-4 text-harbor-midnight/80">
                       {item.type === "shift" ? (
                         <><span className="font-medium">{shift?.title ?? "Shift"}</span><br />{shift ? formatLongDate(shift.shift_date) : "Date unavailable"}</>
-                      ) : <>{formatLongDate(item.request.start_date)}<br />to {formatLongDate(item.request.end_date)}</>}
+                      ) : formatTimeOffSchedule(item.request)}
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-harbor-midnight/70">{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(item.created_at))}</td>
                     <td className="px-4 py-4"><RequestQueueStatus status={item.status} /></td>

@@ -15,7 +15,7 @@ import { hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSel
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
 import { ActionFeedback } from "@/shared/components/ActionFeedback";
 import { SubmitButton } from "@/shared/components/SubmitButton";
-import type { AppRole, OceanAcademyBlackout, ProgramName, TimeOffRequest } from "@/shared/types/domain";
+import type { AppRole, OceanAcademyBlackout, ProgramName, TimeOffRequest, TimeOffType } from "@/shared/types/domain";
 
 const initialState = { ok: false, message: "" };
 
@@ -77,6 +77,8 @@ export function TimeOffRequestForm({
       ? initialProgramName
       : programNames.length === 1 ? programNames[0] : ""
   );
+  const [leaveType, setLeaveType] = useState<TimeOffType>(programName === "Ocean Academy" ? "personal" : "vacation");
+  const [timeMode, setTimeMode] = useState<"full_day" | "specific_hours">("full_day");
   const [startDate, setStartDate] = useState(initialStartDate);
   const [multipleDays, setMultipleDays] = useState(false);
   const [endDate, setEndDate] = useState("");
@@ -121,7 +123,9 @@ export function TimeOffRequestForm({
           name="program_name"
           value={programName}
           onChange={(event) => {
-            setProgramName(event.target.value as ProgramName);
+            const nextProgram = event.target.value as ProgramName;
+            setProgramName(nextProgram);
+            setLeaveType(nextProgram === "Ocean Academy" ? "personal" : "vacation");
             setSpokeWithSupervisor(false);
             setSpecialApprovalConfirmed(false);
             setShowConflictModal(false);
@@ -138,6 +142,34 @@ export function TimeOffRequestForm({
           ))}
         </select>
       </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block">
+          <span className="label">Time off type</span>
+          <select name="leave_type" value={leaveType} onChange={(event) => setLeaveType(event.target.value as TimeOffType)} className="field mt-1.5" required>
+            {programName === "Ocean Academy" ? <option value="personal">Personal</option> : <option value="vacation">Vacation</option>}
+            <option value="sick">{programName === "Ocean Academy" ? "Sick" : "Sick time"}</option>
+          </select>
+        </label>
+        <label className="block">
+          <span className="label">Time needed</span>
+          <select
+            name="time_mode"
+            value={timeMode}
+            onChange={(event) => {
+              const nextMode = event.target.value as "full_day" | "specific_hours";
+              setTimeMode(nextMode);
+              if (nextMode === "specific_hours") {
+                setMultipleDays(false);
+                setEndDate("");
+              }
+            }}
+            className="field mt-1.5"
+          >
+            <option value="full_day">Full day</option>
+            <option value="specific_hours">Specific hours</option>
+          </select>
+        </label>
+      </div>
       <div className={multipleDays ? "grid gap-3 sm:grid-cols-2" : ""}>
         <label className="block">
           <span className="label">Start date</span>
@@ -179,7 +211,12 @@ export function TimeOffRequestForm({
           </label>
         ) : <input type="hidden" name="end_date" value={startDate} />}
       </div>
-      <label className="flex w-fit items-center gap-2 text-sm font-medium text-harbor-midnight">
+      {timeMode === "specific_hours" ? <div className="grid gap-3 sm:grid-cols-2">
+        <label className="block"><span className="label">From</span><input name="start_time" type="time" step="900" className="field mt-1.5" required /></label>
+        <label className="block"><span className="label">Until</span><input name="end_time" type="time" step="900" className="field mt-1.5" required /></label>
+        <p className="text-xs text-harbor-midnight/60 sm:col-span-2">Choose at least one hour on a single day.</p>
+      </div> : null}
+      {timeMode === "full_day" ? <label className="flex w-fit items-center gap-2 text-sm font-medium text-harbor-midnight">
         <input
           type="checkbox"
           checked={multipleDays}
@@ -194,7 +231,7 @@ export function TimeOffRequestForm({
           className="h-4 w-4 accent-harbor-ocean"
         />
         Multiple days
-      </label>
+      </label> : null}
       {needsTeamCheck && !teamAvailabilityAvailable ? (
         <p role="status" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
           Team availability could not load. Your dates will be checked again when you submit.
@@ -221,12 +258,11 @@ export function TimeOffRequestForm({
         </div>
       ) : null}
       <label className="block">
-        <span className="label">Reason</span>
+        <span className="label">Note (optional)</span>
         <textarea
           name="reason"
           className="field mt-1.5 min-h-24"
-          placeholder="Briefly describe the time off request."
-          required
+          placeholder="Add any details your reviewer should know."
         />
       </label>
       <SubmitButton>

@@ -1,0 +1,25 @@
+import { formatLongDate, formatTime } from "@/shared/lib/dates";
+import type { TimeOffRequest, TimeOffType } from "@/shared/types/domain";
+
+type TimeOffDetails = Pick<TimeOffRequest, "start_date" | "end_date" | "start_time" | "end_time">;
+
+export function getTimeOffTypeLabel(type: TimeOffType | null | undefined) {
+  if (type === "vacation") return "Vacation";
+  if (type === "personal") return "Personal";
+  if (type === "sick") return "Sick time";
+  return "Time off";
+}
+
+export function formatTimeOffHours(request: Pick<TimeOffRequest, "start_time" | "end_time">) {
+  return request.start_time && request.end_time
+    ? `${formatTime(request.start_time)} – ${formatTime(request.end_time)}`
+    : null;
+}
+
+export function formatTimeOffSchedule(request: TimeOffDetails) {
+  const dates = request.start_date === request.end_date
+    ? formatLongDate(request.start_date)
+    : `${formatLongDate(request.start_date)} – ${formatLongDate(request.end_date)}`;
+  const hours = formatTimeOffHours(request);
+  return hours ? `${dates}, ${hours}` : dates;
+}

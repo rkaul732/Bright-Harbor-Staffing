@@ -53,6 +53,8 @@ const decisionTokenNames = [
   "program_name",
   "start_date",
   "end_date",
+  "leave_type",
+  "time_range",
   "status",
   "review_comment",
   "reviewer_name"

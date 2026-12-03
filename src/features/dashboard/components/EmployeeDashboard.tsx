@@ -27,7 +27,8 @@ import {
   MyCalendarBoard,
   type MyCalendarEvent
 } from "@/features/dashboard/components/MyCalendarBoard";
-import { formatLongDate, parseLocalDate, sortShifts, todayEasternISO, todayISO } from "@/shared/lib/dates";
+import { parseLocalDate, sortShifts, todayEasternISO, todayISO } from "@/shared/lib/dates";
+import { formatTimeOffHours, formatTimeOffSchedule, getTimeOffTypeLabel } from "@/shared/lib/time-off";
 import type { TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import type {
   CalendarTimeOffEntry,
@@ -175,13 +176,14 @@ export function EmployeeDashboard({
       }),
     ...myTimeOffRequests.filter((request) => request.status !== "cancelled").map((request) => ({
       id: `time-off-${request.id}`,
-      title: "Time off request",
+      title: `${getTimeOffTypeLabel(request.leave_type)} request`,
       date: request.start_date,
       endDate: request.end_date,
       program_name: request.program_name,
       kind: "time_off" as const,
       status: request.status,
-      note: request.reason
+      note: request.reason,
+      timeRange: formatTimeOffHours(request)
     })),
     ...data.oceanAcademyBlackouts.map((blackout) => ({
       id: `blackout-${blackout.id}`,
@@ -399,12 +401,8 @@ function EmployeeRequestOverview({
           <div className="mt-3 rounded-lg border border-harbor-ocean/10 bg-harbor-mist/60 p-3">
             <div className="flex flex-wrap items-start justify-between gap-2">
               <div>
-                <p className="text-sm font-medium text-harbor-midnight">
-                  {formatLongDate(upcoming.start_date)}
-                </p>
-                <p className="mt-1 text-xs text-harbor-midnight/55">
-                  Through {formatLongDate(upcoming.end_date)}
-                </p>
+                <p className="text-sm font-medium text-harbor-midnight">{getTimeOffTypeLabel(upcoming.leave_type)}</p>
+                <p className="mt-1 text-xs text-harbor-midnight/55">{formatTimeOffSchedule(upcoming)}</p>
               </div>
               <StatusBadge value={upcoming.status} />
             </div>
@@ -610,12 +608,8 @@ function TimeOffCard({ request }: { request: TimeOffRequest }) {
     <article className="rounded-lg border border-harbor-ocean/10 bg-white p-3 shadow-line">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-sm font-medium text-harbor-midnight">
-            {formatLongDate(request.start_date)}
-          </p>
-          <p className="mt-1 text-xs text-harbor-midnight/55">
-            Through {formatLongDate(request.end_date)}
-          </p>
+          <p className="text-sm font-medium text-harbor-midnight">{getTimeOffTypeLabel(request.leave_type)}</p>
+          <p className="mt-1 text-xs text-harbor-midnight/55">{formatTimeOffSchedule(request)}</p>
         </div>
         <StatusBadge value={request.status} />
       </div>

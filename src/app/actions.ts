@@ -20,7 +20,8 @@ import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { createSupabaseServerClient } from "@/shared/lib/supabase/server";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } from "@/shared/lib/password";
-import { formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
+import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
+import { getTimeOffTypeLabel } from "@/shared/lib/time-off";
 import { datesInRange, hasTeamTimeOffCoordination, teamTimeOffSelectionKey } from "@/shared/lib/team-time-off";
 import { getApprovedTeamTimeOffOverlap } from "@/shared/lib/team-time-off.server";
 import { escapeEmailHtml, sendDecisionEmail, sendSubmissionEmail } from "@/shared/lib/decision-email";
@@ -641,6 +642,9 @@ async function sendAutomatedTimeOffEmail({
     program_name: string;
     start_date: string;
     end_date: string;
+    leave_type?: "vacation" | "personal" | "sick" | null;
+    start_time?: string | null;
+    end_time?: string | null;
     reason: string;
   };
   status: "approved" | "declined";
@@ -686,6 +690,9 @@ async function sendAutomatedTimeOffEmail({
     program_name: request.program_name as ProgramName,
     start_date: request.start_date,
     end_date: request.end_date,
+    leave_type: request.leave_type ? getTimeOffTypeLabel(request.leave_type) : "",
+    time_range: request.start_time && request.end_time
+      ? `${formatTime(request.start_time)} - ${formatTime(request.end_time)}` : "",
     reason: request.reason,
     status,
     review_comment: reviewComment || "No additional comments were added.",
@@ -694,15 +701,22 @@ async function sendAutomatedTimeOffEmail({
   const subject = selectedTemplate
     ? renderAutomatedMessageTemplate(selectedTemplate.subject, values)
     : undefined;
+  const customDetails = selectedTemplate ? [
+    request.leave_type && !selectedTemplate.body_html.includes("{{leave_type}}")
+      ? `<strong>Type:</strong> ${escapeEmailHtml(getTimeOffTypeLabel(request.leave_type))}` : "",
+    request.start_time && request.end_time && !selectedTemplate.body_html.includes("{{time_range}}")
+      ? `<strong>Time:</strong> ${escapeEmailHtml(values.time_range)}` : ""
+  ].filter(Boolean) : [];
   const bodyHtml = selectedTemplate
-    ? sanitizeRichText(renderAutomatedMessageTemplate(selectedTemplate.body_html, values))
+    ? sanitizeRichText(renderAutomatedMessageTemplate(selectedTemplate.body_html, values)) +
+      (customDetails.length ? `<p>${customDetails.join("<br>")}</p>` : "")
     : undefined;
   const sent = await sendDecisionEmail({
     to: recipientEmail,
     employeeName: request.employee_name,
     requestKind: "time off",
     programName: request.program_name,
-    dateDescription: `${request.start_date} through ${request.end_date}`,
+    dateDescription: `${request.leave_type ? `${getTimeOffTypeLabel(request.leave_type)}, ` : ""}${formatDateForEmail(request.start_date)}${request.end_date === request.start_date ? "" : ` through ${formatDateForEmail(request.end_date)}`}${values.time_range ? `, ${values.time_range}` : ""}`,
     status,
     reviewComment,
     reviewerName,
@@ -2250,7 +2264,11 @@ export async function submitTimeOffRequestAction(
       program_name: programSchema,
       start_date: dateSchema,
       end_date: dateSchema,
-      reason: z.string().min(4, "Add a short reason for the request.")
+      leave_type: z.enum(["vacation", "personal", "sick"]),
+      time_mode: z.enum(["full_day", "specific_hours"]),
+      start_time: z.string(),
+      end_time: z.string(),
+      reason: z.string().max(1000, "Keep the note under 1,000 characters.")
     })
     .refine((value) => value.end_date >= value.start_date, {
       message: "End date must be on or after the start date."
@@ -2259,12 +2277,37 @@ export async function submitTimeOffRequestAction(
       program_name: asString(formData.get("program_name")),
       start_date: asString(formData.get("start_date")),
       end_date: asString(formData.get("end_date")),
+      leave_type: asString(formData.get("leave_type")),
+      time_mode: asString(formData.get("time_mode")),
+      start_time: asString(formData.get("start_time")),
+      end_time: asString(formData.get("end_time")),
       reason: asString(formData.get("reason"))
     });
 
   if (!parsed.success) {
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
   }
+
+  const { program_name: programName, leave_type: leaveType, time_mode: timeMode } = parsed.data;
+  if (programName === "Ocean Academy" ? leaveType === "vacation" : leaveType === "personal") {
+    return { ok: false, message: "Choose a time off type available for this program." };
+  }
+  if (timeMode === "specific_hours") {
+    if (parsed.data.start_date !== parsed.data.end_date) {
+      return { ok: false, message: "Specific hours must be requested on one day." };
+    }
+    if (!timeSchema.safeParse(parsed.data.start_time).success || !timeSchema.safeParse(parsed.data.end_time).success) {
+      return { ok: false, message: "Choose valid start and end times." };
+    }
+    const [startHour, startMinute] = parsed.data.start_time.split(":").map(Number);
+    const [endHour, endMinute] = parsed.data.end_time.split(":").map(Number);
+    if ((endHour * 60 + endMinute) - (startHour * 60 + startMinute) < 60) {
+      return { ok: false, message: "Choose at least one hour, with the end time after the start time." };
+    }
+  }
+  const startTime = timeMode === "specific_hours" ? parsed.data.start_time : null;
+  const endTime = timeMode === "specific_hours" ? parsed.data.end_time : null;
+  const reason = parsed.data.reason || getTimeOffTypeLabel(leaveType);
 
   if (programNames.length === 0 && !canRequestAnyProgram) {
     return { ok: false, message: "A program assignment must be approved before you can request time off for it." };
@@ -2330,7 +2373,13 @@ export async function submitTimeOffRequestAction(
   const { data: submittedRequest, error } = await supabase.from("time_off_requests").insert({
     user_id: user.id,
     employee_name: user.full_name,
-    ...parsed.data,
+    program_name: programName,
+    start_date: parsed.data.start_date,
+    end_date: parsed.data.end_date,
+    leave_type: leaveType,
+    start_time: startTime,
+    end_time: endTime,
+    reason,
     special_approval_requested: specialApprovalRequested,
     status: "pending_supervisor_approval"
   }).select("id,created_at,special_approval_requested").single();
@@ -2345,7 +2394,7 @@ export async function submitTimeOffRequestAction(
     requestKind: "time off",
     programName: parsed.data.program_name,
     submittedAt: submittedRequest.created_at,
-    requestSummary: `Program: ${getProgramLabel(parsed.data.program_name)}\nDates: ${formatDateForEmail(parsed.data.start_date)} - ${formatDateForEmail(parsed.data.end_date)}\nReason: ${parsed.data.reason}`,
+    requestSummary: `Program: ${getProgramLabel(programName)}\nType: ${getTimeOffTypeLabel(leaveType)}\nDates: ${formatDateForEmail(parsed.data.start_date)}${parsed.data.end_date === parsed.data.start_date ? "" : ` - ${formatDateForEmail(parsed.data.end_date)}`}${startTime && endTime ? `\nTime: ${formatTime(startTime)} - ${formatTime(endTime)}` : ""}${parsed.data.reason ? `\nNote: ${parsed.data.reason}` : ""}`,
     specialApprovalRequested: submittedRequest.special_approval_requested
   } as const;
   const [confirmation, reviewerNotice] = await Promise.all([
@@ -2527,7 +2576,7 @@ export async function updateTimeOffRequestStatusAction(
   const supabase = await createSupabaseServerClient();
   const { data: requestToReview } = await supabase
     .from("time_off_requests")
-    .select("id,user_id,employee_name,program_name,start_date,end_date,reason,status,special_approval_requested")
+    .select("id,user_id,employee_name,program_name,start_date,end_date,leave_type,start_time,end_time,reason,status,special_approval_requested")
     .eq("id", requestId)
     .single();
 
@@ -2627,7 +2676,7 @@ export async function resendTimeOffDecisionEmailAction(
   const supabase = await createSupabaseServerClient();
   const { data: request, error } = await supabase
     .from("time_off_requests")
-    .select("id,user_id,employee_name,program_name,start_date,end_date,reason,status,review_comment,reviewed_by")
+    .select("id,user_id,employee_name,program_name,start_date,end_date,leave_type,start_time,end_time,reason,status,review_comment,reviewed_by")
     .eq("id", requestId)
     .single();
 

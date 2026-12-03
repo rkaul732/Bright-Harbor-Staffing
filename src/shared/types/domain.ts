@@ -183,6 +183,8 @@ export type ShiftRequest = {
   created_at: string;
 };
 
+export type TimeOffType = "vacation" | "personal" | "sick";
+
 export type TimeOffRequest = {
   id: string;
   user_id: string;
@@ -190,6 +192,9 @@ export type TimeOffRequest = {
   program_name: ProgramName;
   start_date: string;
   end_date: string;
+  leave_type?: TimeOffType | null;
+  start_time?: string | null;
+  end_time?: string | null;
   reason: string;
   special_approval_requested?: boolean;
   date_conflict?: boolean;
@@ -203,7 +208,7 @@ export type TimeOffRequest = {
 
 export type CalendarTimeOffEntry = Pick<
   TimeOffRequest,
-  "id" | "employee_name" | "program_name" | "start_date" | "end_date" | "status"
+  "id" | "employee_name" | "program_name" | "start_date" | "end_date" | "start_time" | "end_time" | "status"
 > & { isSupervisor?: boolean };
 
 export type OceanAcademyBlackout = {

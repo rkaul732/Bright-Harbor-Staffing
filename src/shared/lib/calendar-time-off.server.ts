@@ -7,7 +7,7 @@ import type { AppRole, CalendarTimeOffEntry, DashboardData, ProgramName, TimeOff
 
 type ApprovedCalendarRow = Pick<
   TimeOffRequest,
-  "id" | "user_id" | "employee_name" | "program_name" | "start_date" | "end_date" | "status"
+  "id" | "user_id" | "employee_name" | "program_name" | "start_date" | "end_date" | "start_time" | "end_time" | "status"
 >;
 
 function viewerPrograms(data: DashboardData): ProgramName[] {
@@ -42,6 +42,8 @@ export function scopeApprovedCalendarTimeOff(
       program_name: request.program_name,
       start_date: request.start_date,
       end_date: request.end_date,
+      start_time: request.start_time ?? null,
+      end_time: request.end_time ?? null,
       status: request.status,
       isSupervisor: requesterRole === "supervisor"
     }];
@@ -76,7 +78,7 @@ export async function getApprovedCalendarTimeOffForViewer(data: DashboardData): 
 
   for (let start = 0; ; start += pageSize) {
     const { data: approved, error } = await admin.from("time_off_requests")
-      .select("id,user_id,employee_name,program_name,start_date,end_date,status")
+      .select("id,user_id,employee_name,program_name,start_date,end_date,start_time,end_time,status")
       .eq("status", "approved")
       .order("start_date", { ascending: true })
       .order("id", { ascending: true })

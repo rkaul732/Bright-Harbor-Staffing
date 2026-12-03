@@ -23,6 +23,7 @@ import {
   toISODate
 } from "@/shared/lib/dates";
 import { cn } from "@/shared/lib/cn";
+import { formatTimeOffHours } from "@/shared/lib/time-off";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { ShiftCard } from "@/shared/components/ShiftCard";
 import { StatusBadge } from "@/shared/components/StatusBadge";
@@ -45,6 +46,7 @@ export type MyCalendarEvent = {
   status?: RequestStatus;
   shift?: ShiftPost;
   note?: string | null;
+  timeRange?: string | null;
 };
 
 function getEventDates(event: MyCalendarEvent) {
@@ -74,7 +76,7 @@ function getKindLabel(kind: MyCalendarEvent["kind"]) {
 }
 
 function getEventTime(event: MyCalendarEvent) {
-  return event.shift ? formatTimeRange(event.shift) : null;
+  return event.shift ? formatTimeRange(event.shift) : event.timeRange ?? null;
 }
 
 export function MyCalendarBoard({
@@ -118,7 +120,8 @@ export function MyCalendarBoard({
       endDate: request.end_date,
       program_name: request.program_name,
       kind: "team_time_off",
-      status: "approved"
+      status: "approved",
+      timeRange: formatTimeOffHours(request)
     }));
   const approvedIds = new Set(approvedEvents.map((event) => event.id.replace("approved-time-off-", "time-off-")));
   const filteredEvents = useMemo(() => {
@@ -309,7 +312,7 @@ export function MyCalendarBoard({
                                 : "bg-harbor-mist"
                         )}
                       >
-                        {getProgramLabel(event.program_name)}: {event.kind === "team_time_off" ? event.title : getKindLabel(event.kind)}
+                        {getProgramLabel(event.program_name)}: {event.kind === "team_time_off" || event.kind === "time_off" ? event.title : getKindLabel(event.kind)}{event.timeRange ? ` · ${event.timeRange}` : ""}
                       </span>
                     ))}
                     {showOpenShifts && dateOpenShifts.length > 0 ? (

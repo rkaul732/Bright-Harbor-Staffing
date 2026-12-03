@@ -18,6 +18,7 @@ import { ShiftCard } from "@/shared/components/ShiftCard";
 import { StatusBadge } from "@/shared/components/StatusBadge";
 import { getCodeRedDayStaffing } from "@/shared/lib/shift-templates";
 import { datesInRange } from "@/shared/lib/team-time-off";
+import { formatTimeOffHours } from "@/shared/lib/time-off";
 import type {
   CalendarMode,
   CalendarTimeOffEntry,
@@ -337,10 +338,10 @@ export function CalendarBoard({
                   {visibleTimeOff.map((request) => (
                     <span
                       key={`time-off-${request.id}`}
-                      title={`${request.employee_name} · ${getProgramLabel(request.program_name)} · Approved ${request.isSupervisor ? "supervisor " : ""}time off`}
+                      title={`${request.employee_name} · ${getProgramLabel(request.program_name)} · Approved ${request.isSupervisor ? "supervisor " : ""}time off${formatTimeOffHours(request) ? ` · ${formatTimeOffHours(request)}` : ""}`}
                       className={cn("block max-w-full truncate rounded-md border px-2 py-1 text-[11px]", approvedTimeOffClass)}
                     >
-                      {request.employee_name} · {request.isSupervisor ? "Supervisor off" : "Off"}
+                      {request.employee_name} · {formatTimeOffHours(request) ?? (request.isSupervisor ? "Supervisor off" : "Off")}
                     </span>
                   ))}
                   {dateShifts.length < allDateShifts.length ? (
@@ -399,7 +400,7 @@ export function CalendarBoard({
                         approvedTimeOffClass
                       )}
                     >
-                      {request.employee_name} · {request.isSupervisor ? "Supervisor off" : "Off"}
+                      {request.employee_name} · {formatTimeOffHours(request) ?? (request.isSupervisor ? "Supervisor off" : "Off")}
                     </span>
                   ))}
                   {visibleRequests.length < requests.length ? (
@@ -497,6 +498,7 @@ export function CalendarBoard({
                     <li key={request.id} className={cn("rounded-lg border px-3 py-2 text-sm", approvedTimeOffClass)}>
                       <span className="block font-semibold">{request.employee_name}</span>
                       <span className="block text-xs">{getProgramLabel(request.program_name)}</span>
+                      {formatTimeOffHours(request) ? <span className="block text-xs">{formatTimeOffHours(request)}</span> : null}
                       {request.isSupervisor ? <span className="block text-xs">Supervisor</span> : null}
                     </li>
                   ))}
