@@ -275,9 +275,14 @@ export function MyCalendarBoard({
                 <button
                   key={day.iso}
                   type="button"
+                  aria-label={onRequestTimeOff && !showOpenShifts ? `Request time off for ${formatLongDate(day.iso)}` : undefined}
                   onClick={() => {
                     setSelectedDate(day.iso);
-                    setMode("day");
+                    if (onRequestTimeOff && !showOpenShifts) {
+                      onRequestTimeOff(day.iso, program === "all" ? undefined : program);
+                    } else {
+                      setMode("day");
+                    }
                   }}
                   className={cn(
                     "flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden bg-white p-1.5 text-left transition hover:bg-harbor-mist sm:p-2",

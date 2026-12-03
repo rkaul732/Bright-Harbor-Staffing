@@ -164,6 +164,15 @@ export function CalendarBoard({
     return filteredShifts.filter((shift) => shift.shift_date === iso);
   }
 
+  function selectCalendarDate(iso: string) {
+    setSelectedDate(iso);
+    if (onRequestTimeOff) {
+      onRequestTimeOff(iso);
+    } else {
+      setMode("day");
+    }
+  }
+
   function renderCalendarChrome() {
     return (
       <div className={cn("border-b border-harbor-ocean/10 bg-white", compact ? "px-3 py-3" : "px-4 py-4 sm:px-5")}>
@@ -284,11 +293,10 @@ export function CalendarBoard({
               <button
                 key={day.iso}
                 type="button"
-                aria-label={codeRedStaffing ? `${formatLongDate(day.iso)}: ${staffingLabel}` : undefined}
-                onClick={() => {
-                  setSelectedDate(day.iso);
-                  setMode("day");
-                }}
+                aria-label={onRequestTimeOff
+                  ? `Request time off for ${formatLongDate(day.iso)}${codeRedStaffing ? `: ${staffingLabel}` : ""}`
+                  : codeRedStaffing ? `${formatLongDate(day.iso)}: ${staffingLabel}` : undefined}
+                onClick={() => selectCalendarDate(day.iso)}
                 className={cn(
                   "flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden text-left transition",
                   codeRedStaffing
@@ -370,10 +378,8 @@ export function CalendarBoard({
               <button
                 key={day.iso}
                 type="button"
-                onClick={() => {
-                  setSelectedDate(day.iso);
-                  setMode("day");
-                }}
+                aria-label={onRequestTimeOff ? `Request time off for ${formatLongDate(day.iso)}` : undefined}
+                onClick={() => selectCalendarDate(day.iso)}
                 className={cn(
                   "flex aspect-square min-h-0 min-w-0 flex-col items-start justify-start overflow-hidden bg-white text-left transition hover:bg-harbor-mist",
                   compact ? "p-1" : "p-1.5 sm:p-2",

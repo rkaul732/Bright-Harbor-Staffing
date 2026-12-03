@@ -351,6 +351,7 @@ function AdminDashboardHome({
   const [showBlackoutForm, setShowBlackoutForm] = useState(false);
   const [showTimeOffForm, setShowTimeOffForm] = useState(false);
   const [timeOffStartDate, setTimeOffStartDate] = useState("");
+  const [timeOffProgramName, setTimeOffProgramName] = useState<ProgramName | undefined>();
   const [showCodeRedShiftForm, setShowCodeRedShiftForm] = useState(false);
   const [viewedRequestKeys, setViewedRequestKeys] = useState(
     () => new Set(data.requestViews.map((view) => requestViewKey(view.request_kind, view.request_id)))
@@ -432,6 +433,7 @@ function AdminDashboardHome({
               type="button"
               onClick={() => {
                 setTimeOffStartDate("");
+                setTimeOffProgramName(undefined);
                 setShowTimeOffForm(true);
               }}
               className="word-button font-semibold"
@@ -512,6 +514,7 @@ function AdminDashboardHome({
               compact
               onRequestTimeOff={(date) => {
                 setTimeOffStartDate(date);
+                setTimeOffProgramName(CODE_RED_BLUE_PROGRAM);
                 setShowTimeOffForm(true);
               }}
               headerAction={(
@@ -540,10 +543,12 @@ function AdminDashboardHome({
               initialMode="by-name"
               emptyLabel="No staffing shifts for this date."
               compact
-              onRequestTimeOff={role === "supervisor" ? (date) => {
+              onRequestTimeOff={(date) => {
                 setTimeOffStartDate(date);
+                setTimeOffProgramName(programFilter !== "all" && ownRequestPrograms.includes(programFilter)
+                  ? programFilter : undefined);
                 setShowTimeOffForm(true);
-              } : undefined}
+              }}
               headerAction={role === "admin" || canAddOceanAcademyBlackout ? (
                 <div className="flex flex-wrap items-center gap-2">
                 {role === "admin" ? <button
@@ -633,6 +638,7 @@ function AdminDashboardHome({
                 <TimeOffRequestForm
                   programNames={ownRequestPrograms}
                   initialStartDate={timeOffStartDate}
+                  initialProgramName={timeOffProgramName}
                   blackouts={data.oceanAcademyBlackouts}
                   teamTimeOffDates={data.timeOffRequests.filter((request) => request.status === "approved" && request.user_id !== data.currentUser.id && request.program_name === "Ocean Academy").flatMap((request) => datesInRange(request.start_date, request.end_date).map((date) => ({ program_name: request.program_name, date })))}
                 />
