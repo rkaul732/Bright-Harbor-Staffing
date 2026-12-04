@@ -116,7 +116,9 @@ export function MyCalendarBoard({
         ))
     .map((request) => ({
       id: `approved-time-off-${request.id}`,
-      title: `${request.employee_name} off`,
+      title: request.isAnonymous
+        ? request.isSupervisor ? "Supervisor time off" : "Approved team time off"
+        : `${request.employee_name} off`,
       date: request.start_date,
       endDate: request.end_date,
       program_name: request.program_name,
@@ -167,6 +169,7 @@ export function MyCalendarBoard({
             <h2 className="mt-1 text-xl font-medium text-harbor-midnight">
               {formatMonthYear(monthDate)}
             </h2>
+            <p className="mt-1 text-xs text-harbor-midnight/60">Other staff&apos;s approved time off is shown without names.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2 lg:justify-end">
             {onRequestTimeOff ? (

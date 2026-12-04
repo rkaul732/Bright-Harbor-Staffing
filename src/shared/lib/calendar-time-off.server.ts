@@ -24,39 +24,52 @@ function viewerPrograms(data: DashboardData): ProgramName[] {
 export function scopeApprovedCalendarTimeOff(
   data: DashboardData,
   rows: ApprovedCalendarRow[],
-  roles: Map<string, AppRole>
+  roles: Map<string, AppRole>,
+  hideNames = data.currentUser.role === "employee"
 ): CalendarTimeOffEntry[] {
   const teamPrograms = new Set(
     normalizeAssignedProgramNames(viewerPrograms(data)).flatMap(getRelatedProgramNames)
   );
 
-  return rows.flatMap((request) => {
+  return rows.flatMap((request, index) => {
     const requesterRole = roles.get(request.user_id);
     if (request.status !== "approved" || !requesterRole) return [];
-    if (data.currentUser.role !== "supervisor" &&
-      requesterRole !== "supervisor" && !teamPrograms.has(request.program_name)) return [];
+    if (hideNames && request.user_id === data.currentUser.id) return [];
+    if (requesterRole !== "supervisor" && !teamPrograms.has(request.program_name)) return [];
 
     return [{
-      id: request.id,
-      employee_name: request.employee_name,
+      id: hideNames ? `anonymous-approved-${index}` : request.id,
+      employee_name: hideNames ? "Staff member" : request.employee_name,
       program_name: request.program_name,
       start_date: request.start_date,
       end_date: request.end_date,
       start_time: request.start_time ?? null,
       end_time: request.end_time ?? null,
       status: request.status,
-      isSupervisor: requesterRole === "supervisor"
+      isSupervisor: requesterRole === "supervisor",
+      isAnonymous: hideNames
     }];
   });
 }
 
-export async function getApprovedCalendarTimeOffForViewer(data: DashboardData): Promise<CalendarTimeOffEntry[]> {
+export function scopeEmployeeViewRequests(data: DashboardData): DashboardData {
+  return {
+    ...data,
+    timeOffRequests: data.timeOffRequests.filter((request) => request.user_id === data.currentUser.id)
+  };
+}
+
+export async function getApprovedCalendarTimeOffForViewer(
+  data: DashboardData,
+  { hideNames = data.currentUser.role === "employee" }: { hideNames?: boolean } = {}
+): Promise<CalendarTimeOffEntry[]> {
   if (data.isDemo) {
     const demo = getDemoDashboardData("admin");
     return scopeApprovedCalendarTimeOff(
       data,
       demo.timeOffRequests,
-      new Map(demo.users.map((user) => [user.id, user.role]))
+      new Map(demo.users.map((user) => [user.id, user.role])),
+      hideNames
     );
   }
   if (!hasSupabaseServiceRoleKey()) return [];
@@ -88,5 +101,5 @@ export async function getApprovedCalendarTimeOffForViewer(data: DashboardData): 
     if ((approved?.length ?? 0) < pageSize) break;
   }
 
-  return scopeApprovedCalendarTimeOff(data, requests, roles);
+  return scopeApprovedCalendarTimeOff(data, requests, roles, hideNames);
 }

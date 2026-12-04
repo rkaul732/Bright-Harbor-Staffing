@@ -184,7 +184,7 @@ export function TimeOffRequestForm({
             className="field mt-1.5"
           >
             <option value="full_day">Full day</option>
-            <option value="specific_hours">Specific hours</option>
+            <option value="specific_hours">Hourly time off (1 hour or more)</option>
           </select>
         </label>
       </div>

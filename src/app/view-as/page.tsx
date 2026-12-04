@@ -10,7 +10,7 @@ import { PendingAdminAccess } from "@/features/auth/components/PendingAdminAcces
 import { ViewAsMemberPicker } from "@/features/admin/components/ViewAsMemberPicker";
 import { hasAdminAccess, hasSuperAdminAccess, hasSupervisorAccess } from "@/shared/lib/access";
 import { createMemberPreviewData, getDashboardData } from "@/shared/lib/dashboard-data";
-import { getApprovedCalendarTimeOffForViewer } from "@/shared/lib/calendar-time-off.server";
+import { getApprovedCalendarTimeOffForViewer, scopeEmployeeViewRequests } from "@/shared/lib/calendar-time-off.server";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { getTeamTimeOffDatesForCalendar } from "@/shared/lib/team-time-off.server";
@@ -121,8 +121,10 @@ export default async function ViewAsPage({
   );
   const memberIsSuperAdmin = hasSuperAdminAccess(previewData);
   const screen = previewScreen(member.role, memberIsSuperAdmin, params.screen);
+  const employeeCalendarView = screen === "employee" ||
+    (screen === "supervisor" && !hasSupervisorAccess(previewData));
   const previewCalendarTimeOff = ["employee", "supervisor", "admin"].includes(screen)
-    ? await getApprovedCalendarTimeOffForViewer(previewData)
+    ? await getApprovedCalendarTimeOffForViewer(previewData, { hideNames: employeeCalendarView })
     : [];
   const previewTeamAvailability = screen === "employee"
     ? await getTeamTimeOffDatesForCalendar(
@@ -176,7 +178,7 @@ export default async function ViewAsPage({
 
       <div inert className="pointer-events-none select-none" aria-label="Read-only member dashboard preview">
         {screen === "employee" ? (
-          <EmployeeDashboard data={previewData} approvedCalendarTimeOff={previewCalendarTimeOff} teamTimeOffDates={previewTeamAvailability.dates} teamAvailabilityAvailable={previewTeamAvailability.available} />
+          <EmployeeDashboard data={scopeEmployeeViewRequests(previewData)} approvedCalendarTimeOff={previewCalendarTimeOff} teamTimeOffDates={previewTeamAvailability.dates} teamAvailabilityAvailable={previewTeamAvailability.available} />
         ) : screen === "employees" ? (
           <AdminEmployeesDashboard data={previewData} />
         ) : screen === "reports" ? (
@@ -186,7 +188,7 @@ export default async function ViewAsPage({
         ) : screen === "admin" && !hasAdminAccess(previewData) ? (
           <PendingAdminAccess suspended={previewData.adminProfiles.find((profile) => profile.user_id === member.id)?.status === "suspended"} />
         ) : screen === "supervisor" && !hasSupervisorAccess(previewData) ? (
-          <EmployeeDashboard data={previewData} approvedCalendarTimeOff={previewCalendarTimeOff} />
+          <EmployeeDashboard data={scopeEmployeeViewRequests(previewData)} approvedCalendarTimeOff={previewCalendarTimeOff} />
         ) : (
           <SupervisorDashboard data={previewData} role={screen as AppRole} showAdminModeration={screen === "admin"} approvedCalendarTimeOff={previewCalendarTimeOff} />
         )}

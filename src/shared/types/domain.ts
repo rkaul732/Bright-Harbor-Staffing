@@ -209,7 +209,7 @@ export type TimeOffRequest = {
 export type CalendarTimeOffEntry = Pick<
   TimeOffRequest,
   "id" | "employee_name" | "program_name" | "start_date" | "end_date" | "start_time" | "end_time" | "status"
-> & { isSupervisor?: boolean };
+> & { isSupervisor?: boolean; isAnonymous?: boolean };
 
 export type OceanAcademyBlackout = {
   id: string;
