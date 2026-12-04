@@ -11,6 +11,7 @@ import {
 } from "@/app/actions";
 import { getProgramLabel } from "@/shared/lib/constants";
 import { formatShortDate } from "@/shared/lib/dates";
+import { MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { datesInRange, hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSelectionKey, type TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
 import { ActionFeedback } from "@/shared/components/ActionFeedback";
@@ -184,7 +185,7 @@ export function TimeOffRequestForm({
             className="field mt-1.5"
           >
             <option value="full_day">Full day</option>
-            <option value="specific_hours">Hourly time off (1 hour or more)</option>
+            <option value="specific_hours">Hourly time off ({MIN_TIME_OFF_MINUTES} minutes or more)</option>
           </select>
         </label>
       </div>
@@ -232,9 +233,9 @@ export function TimeOffRequestForm({
         ) : <input type="hidden" name="end_date" value={startDate} />}
       </div>
       {timeMode === "specific_hours" ? <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block"><span className="label">From</span><input name="start_time" type="time" step="900" className="field mt-1.5" required /></label>
-        <label className="block"><span className="label">Until</span><input name="end_time" type="time" step="900" className="field mt-1.5" required /></label>
-        <p className="text-xs text-harbor-midnight/60 sm:col-span-2">Choose at least one hour on a single day.</p>
+        <label className="block"><span className="label">From</span><input name="start_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} className="field mt-1.5" required /></label>
+        <label className="block"><span className="label">Until</span><input name="end_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} className="field mt-1.5" required /></label>
+        <p className="text-xs text-harbor-midnight/60 sm:col-span-2">Choose times in {TIME_OFF_STEP_MINUTES}-minute steps, with at least {MIN_TIME_OFF_MINUTES} minutes on a single day. For example, 9:15–9:45 AM.</p>
       </div> : null}
       {timeMode === "full_day" ? <label className="flex w-fit items-center gap-2 text-sm font-medium text-harbor-midnight">
         <input

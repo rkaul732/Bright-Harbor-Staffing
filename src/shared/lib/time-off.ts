@@ -1,6 +1,9 @@
 import { formatLongDate, formatTime } from "@/shared/lib/dates";
 import type { TimeOffRequest, TimeOffType } from "@/shared/types/domain";
 
+export const MIN_TIME_OFF_MINUTES = 30;
+export const TIME_OFF_STEP_MINUTES = 15;
+
 type TimeOffDetails = Pick<TimeOffRequest, "start_date" | "end_date" | "start_time" | "end_time">;
 
 export function getTimeOffTypeLabel(type: TimeOffType | null | undefined) {

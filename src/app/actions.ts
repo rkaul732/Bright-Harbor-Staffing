@@ -21,7 +21,7 @@ import { createSupabaseServerClient } from "@/shared/lib/supabase/server";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } from "@/shared/lib/password";
 import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
-import { getTimeOffTypeLabel } from "@/shared/lib/time-off";
+import { getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { isHelenRebeccaOceanReviewException } from "@/shared/lib/ocean-review-exception.server";
 import { datesInRange, hasTeamTimeOffCoordination, teamTimeOffSelectionKey } from "@/shared/lib/team-time-off";
 import { getApprovedTeamTimeOffOverlap } from "@/shared/lib/team-time-off.server";
@@ -2304,8 +2304,11 @@ export async function submitTimeOffRequestAction(
     }
     const [startHour, startMinute] = parsed.data.start_time.split(":").map(Number);
     const [endHour, endMinute] = parsed.data.end_time.split(":").map(Number);
-    if ((endHour * 60 + endMinute) - (startHour * 60 + startMinute) < 60) {
-      return { ok: false, message: "Choose at least one hour, with the end time after the start time." };
+    if (startMinute % TIME_OFF_STEP_MINUTES !== 0 || endMinute % TIME_OFF_STEP_MINUTES !== 0) {
+      return { ok: false, message: `Choose times in ${TIME_OFF_STEP_MINUTES}-minute steps.` };
+    }
+    if ((endHour * 60 + endMinute) - (startHour * 60 + startMinute) < MIN_TIME_OFF_MINUTES) {
+      return { ok: false, message: `Choose at least ${MIN_TIME_OFF_MINUTES} minutes, with the end time after the start time.` };
     }
   }
   const startTime = timeMode === "specific_hours" ? parsed.data.start_time : null;
