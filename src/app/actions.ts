@@ -2361,10 +2361,13 @@ export async function submitTimeOffRequestAction(
     blackoutDates = [...new Set((blackoutRows ?? []).flatMap((item) =>
       datesInRange(item.start_date, item.end_date).filter((date) => date >= parsed.data.start_date && date <= parsed.data.end_date)
     ))].sort();
-    if ((conflictDates.length > 0 || blackoutDates.length > 0) && !asBoolean(formData.get("special_approval_requested"))) {
+    if ((conflictDates.length > 0 && !asBoolean(formData.get("date_conflict_acknowledged"))) ||
+      (blackoutDates.length > 0 && !asBoolean(formData.get("blackout_acknowledged")))) {
       return {
         ok: false,
-        message: "Special approval is required for these dates. Confirm the notice to continue.",
+        message: blackoutDates.length > 0 && !asBoolean(formData.get("blackout_acknowledged"))
+          ? "These dates include an Ocean Academy blackout. Confirm the blackout notice to continue."
+          : "Special approval is required for these dates. Confirm the notice to continue.",
         conflictDates,
         blackoutDates,
         conflictKey: teamTimeOffSelectionKey(parsed.data.program_name, parsed.data.start_date, parsed.data.end_date)

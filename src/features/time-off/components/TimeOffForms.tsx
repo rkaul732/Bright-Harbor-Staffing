@@ -11,7 +11,7 @@ import {
 } from "@/app/actions";
 import { getProgramLabel } from "@/shared/lib/constants";
 import { formatShortDate } from "@/shared/lib/dates";
-import { hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSelectionKey, type TeamTimeOffDate } from "@/shared/lib/team-time-off";
+import { datesInRange, hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSelectionKey, type TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
 import { ActionFeedback } from "@/shared/components/ActionFeedback";
 import { SubmitButton } from "@/shared/components/SubmitButton";
@@ -88,7 +88,8 @@ export function TimeOffRequestForm({
   const [endDate, setEndDate] = useState("");
   const selectedEndDate = multipleDays ? endDate : startDate;
   const [spokeWithSupervisor, setSpokeWithSupervisor] = useState(false);
-  const [specialApprovalConfirmed, setSpecialApprovalConfirmed] = useState(false);
+  const [dateConflictConfirmed, setDateConflictConfirmed] = useState(false);
+  const [blackoutConfirmed, setBlackoutConfirmed] = useState(false);
   const [showConflictModal, setShowConflictModal] = useState(false);
   const [dismissedConflictKey, setDismissedConflictKey] = useState<string | null>(null);
   const selectionKey = teamTimeOffSelectionKey(programName, startDate, selectedEndDate);
@@ -99,7 +100,15 @@ export function TimeOffRequestForm({
     ? blackouts.filter((item) => item.start_date <= selectedEndDate && item.end_date >= startDate)
     : [];
   const lateBlackoutDates = state.conflictKey === selectionKey ? state.blackoutDates ?? [] : [];
-  const hasOceanConflict = programName === "Ocean Academy" && (conflictDates.length > 0 || blackoutDates.length > 0 || lateBlackoutDates.length > 0);
+  const blackoutConflictDates = [...new Set([
+    ...datesInRange(startDate, selectedEndDate).filter((date) =>
+      blackoutDates.some((item) => item.start_date <= date && item.end_date >= date)
+    ),
+    ...lateBlackoutDates
+  ])].sort();
+  const hasOceanConflict = programName === "Ocean Academy" && (conflictDates.length > 0 || blackoutConflictDates.length > 0);
+  const specialApprovalConfirmed = (!conflictDates.length || dateConflictConfirmed) &&
+    (!blackoutConflictDates.length || blackoutConfirmed);
   const needsTeamCheck = hasTeamTimeOffCoordination(programName);
   const visibleState = state.conflictKey && state.conflictKey !== selectionKey ? initialState : state;
   const lateConflictOpen = !state.ok && state.conflictKey === selectionKey && hasOceanConflict &&
@@ -120,7 +129,8 @@ export function TimeOffRequestForm({
         setShowConflictModal(true);
       }
     }}>
-      <input type="hidden" name="special_approval_requested" value={hasOceanConflict && specialApprovalConfirmed ? "true" : "false"} />
+      <input type="hidden" name="date_conflict_acknowledged" value={dateConflictConfirmed ? "true" : "false"} />
+      <input type="hidden" name="blackout_acknowledged" value={blackoutConfirmed ? "true" : "false"} />
       <label className="block">
         <span className="label">Program</span>
         <select
@@ -131,7 +141,8 @@ export function TimeOffRequestForm({
             setProgramName(nextProgram);
             setLeaveType(nextProgram === "Ocean Academy" ? "personal" : "vacation");
             setSpokeWithSupervisor(false);
-            setSpecialApprovalConfirmed(false);
+            setDateConflictConfirmed(false);
+            setBlackoutConfirmed(false);
             setShowConflictModal(false);
             setDismissedConflictKey(null);
           }}
@@ -189,7 +200,8 @@ export function TimeOffRequestForm({
               setStartDate(nextDate);
               if (multipleDays && endDate && endDate < nextDate) setEndDate("");
               setSpokeWithSupervisor(false);
-              setSpecialApprovalConfirmed(false);
+              setDateConflictConfirmed(false);
+              setBlackoutConfirmed(false);
               setShowConflictModal(false);
               setDismissedConflictKey(null);
             }}
@@ -208,7 +220,8 @@ export function TimeOffRequestForm({
               onChange={(event) => {
                 setEndDate(event.target.value);
                 setSpokeWithSupervisor(false);
-                setSpecialApprovalConfirmed(false);
+                setDateConflictConfirmed(false);
+                setBlackoutConfirmed(false);
                 setShowConflictModal(false);
                 setDismissedConflictKey(null);
               }}
@@ -231,7 +244,8 @@ export function TimeOffRequestForm({
             setMultipleDays(event.target.checked);
             setEndDate("");
             setSpokeWithSupervisor(false);
-            setSpecialApprovalConfirmed(false);
+            setDateConflictConfirmed(false);
+            setBlackoutConfirmed(false);
             setShowConflictModal(false);
             setDismissedConflictKey(null);
           }}
@@ -281,14 +295,18 @@ export function TimeOffRequestForm({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/60 p-4" role="presentation">
           <div role="dialog" aria-modal="true" aria-labelledby="ocean-conflict-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
             <p className="label text-orange-700">Ocean Academy</p>
-            <h2 id="ocean-conflict-title" className="mt-2 text-xl font-semibold text-harbor-midnight">Special approval required</h2>
+            <h2 id="ocean-conflict-title" className="mt-2 text-xl font-semibold text-harbor-midnight">{blackoutConflictDates.length > 0 ? "Blackout date confirmation" : "Special approval required"}</h2>
             {conflictDates.length > 0 ? <p className="mt-3 text-sm text-harbor-midnight/80">Someone else in Ocean Academy already has approved time off on {conflictDates.slice(0, 4).map(formatShortDate).join(", ")}{conflictDates.length > 4 ? ` and ${conflictDates.length - 4} more date${conflictDates.length === 5 ? "" : "s"}` : ""}.</p> : null}
-            {blackoutDates.length > 0 || lateBlackoutDates.length > 0 ? <p className="mt-3 text-sm text-harbor-midnight/80">One or more requested days are Ocean Academy blackout dates.</p> : null}
-            <p className="mt-3 text-sm text-harbor-midnight/80">You may choose alternative dates. If you continue, an Ocean Academy supervisor must give special approval before this time off is approved.</p>
-            <label className="mt-5 flex items-start gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-medium text-orange-950">
-              <input type="checkbox" checked={specialApprovalConfirmed} onChange={(event) => setSpecialApprovalConfirmed(event.target.checked)} className="mt-0.5" />
-              <span>I understand someone else may already be off or these dates are blacked out, and this request requires special supervisor approval.</span>
-            </label>
+            {blackoutConflictDates.length > 0 ? <p className="mt-3 text-sm text-harbor-midnight/80">{blackoutConflictDates.slice(0, 4).map(formatShortDate).join(", ")}{blackoutConflictDates.length > 4 ? ` and ${blackoutConflictDates.length - 4} more date${blackoutConflictDates.length === 5 ? "" : "s"}` : ""} {blackoutConflictDates.length === 1 ? "is a blackout date" : "are blackout dates"} for Ocean Academy. You may still request time off, but it requires special approval.</p> : null}
+            <p className="mt-3 text-sm text-harbor-midnight/80">You can choose alternative dates or submit this request for special approval by an Ocean Academy supervisor.</p>
+            {conflictDates.length > 0 ? <label className="mt-5 flex items-start gap-3 rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm font-medium text-orange-950">
+              <input type="checkbox" checked={dateConflictConfirmed} onChange={(event) => setDateConflictConfirmed(event.target.checked)} className="mt-0.5" />
+              <span>I understand someone else in Ocean Academy has approved time off on these dates and my request requires special approval.</span>
+            </label> : null}
+            {blackoutConflictDates.length > 0 ? <label className="mt-3 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-950">
+              <input type="checkbox" checked={blackoutConfirmed} onChange={(event) => setBlackoutConfirmed(event.target.checked)} className="mt-0.5" />
+              <span>I understand {blackoutConflictDates.length === 1 ? "this is a blackout date" : "these are blackout dates"} and time off will require special approval.</span>
+            </label> : null}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => { setShowConflictModal(false); setDismissedConflictKey(selectionKey); }} className="word-button">Choose other dates</button>
               <button type="submit" disabled={!specialApprovalConfirmed} className="primary-button disabled:opacity-50">Submit for special approval</button>
