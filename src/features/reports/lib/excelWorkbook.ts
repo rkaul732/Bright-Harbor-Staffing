@@ -1,4 +1,4 @@
-export type ExcelCellType = "text" | "date" | "number";
+export type ExcelCellType = "text" | "date" | "time" | "number";
 
 export type ExcelReportColumn<T extends Record<string, unknown>> = {
   header: string;
@@ -18,6 +18,7 @@ const MIN_TEMPLATE_ROWS = 23;
 const DATA_START_ROW = 3;
 const DATE_STYLE_ID = 4;
 const NUMBER_STYLE_ID = 5;
+const TIME_STYLE_ID = 6;
 
 export function downloadExcelReport<T extends Record<string, unknown>>({
   title,
@@ -138,6 +139,13 @@ function cellXml(
     }
   }
 
+  if (type === "time") {
+    const serial = excelTimeSerial(String(value));
+    if (serial !== null) {
+      return '<c r="' + coordinate + '" s="' + String(TIME_STYLE_ID) + '"><v>' + String(serial) + '</v></c>';
+    }
+  }
+
   const text = String(value);
   const preserveSpace = /^\s|\s$/.test(text) ? ' xml:space="preserve"' : "";
   return '<c r="' + coordinate + '" s="' + String(styleId) + '" t="inlineStr"><is><t' + preserveSpace + '>' + escapeXml(text) + '</t></is></c>';
@@ -150,6 +158,10 @@ function getDataStyle(type?: ExcelCellType) {
 
   if (type === "number") {
     return NUMBER_STYLE_ID;
+  }
+
+  if (type === "time") {
+    return TIME_STYLE_ID;
   }
 
   return 3;
@@ -172,6 +184,13 @@ function excelDateSerial(value: string) {
   return Math.round((dateUtc - excelEpoch) / 86400000);
 }
 
+function excelTimeSerial(value: string) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)(?::([0-5]\d))?$/.exec(value);
+  if (!match) return null;
+
+  return (Number(match[1]) * 3600 + Number(match[2]) * 60 + Number(match[3] ?? 0)) / 86400;
+}
+
 function columnName(index: number) {
   let name = "";
   let current = index;
@@ -188,7 +207,7 @@ function columnName(index: number) {
 function stylesXml() {
   return xmlDocument(
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-      '<numFmts count="1"><numFmt numFmtId="164" formatCode="mm/dd/yy"/></numFmts>' +
+      '<numFmts count="2"><numFmt numFmtId="164" formatCode="mm/dd/yy"/><numFmt numFmtId="165" formatCode="h:mm AM/PM"/></numFmts>' +
       '<fonts count="3">' +
         '<font><sz val="10"/><color rgb="FF1C2F43"/><name val="Helvetica Neue"/></font>' +
         '<font><sz val="12"/><color rgb="FF1C2F43"/><name val="Helvetica Neue"/></font>' +
@@ -204,13 +223,14 @@ function stylesXml() {
         '<border><left style="thin"><color rgb="FF346990"/></left><right style="thin"><color rgb="FF346990"/></right><top style="thin"><color rgb="FF346990"/></top><bottom style="thin"><color rgb="FF346990"/></bottom><diagonal/></border>' +
       '</borders>' +
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-      '<cellXfs count="6">' +
+      '<cellXfs count="7">' +
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
         '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1" applyAlignment="1"><alignment horizontal="center" vertical="center"/></xf>' +
         '<xf numFmtId="49" fontId="2" fillId="2" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>' +
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
         '<xf numFmtId="164" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>' +
         '<xf numFmtId="0" fontId="0" fillId="0" borderId="1" xfId="0" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="right" vertical="top"/></xf>' +
+        '<xf numFmtId="165" fontId="0" fillId="0" borderId="1" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment vertical="top"/></xf>' +
       '</cellXfs>' +
       '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
       '<dxfs count="0"/><tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/>' +

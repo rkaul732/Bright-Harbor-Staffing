@@ -5,8 +5,10 @@ import { AlertTriangle, FileSpreadsheet } from "lucide-react";
 import { DashboardShell } from "@/shared/components/DashboardShell";
 import { EmptyState } from "@/shared/components/EmptyState";
 import { downloadExcelReport, type ExcelReportColumn } from "@/features/reports/lib/excelWorkbook";
+import { timeOffReportHours } from "@/features/reports/lib/timeOffReportHours";
 import {
   formatShortDate,
+  formatTime,
   parseLocalDate,
   todayISO,
   toISODate
@@ -26,6 +28,8 @@ type TimeOffReportRow = {
   requestSubmitDate: string;
   timeOffStartDate: string;
   timeOffEndDate: string;
+  startTime: string | null;
+  endTime: string | null;
   totalHours: number;
   approvalStatus: string;
   comments: string;
@@ -57,6 +61,8 @@ const REPORT_DEFINITIONS: Record<ReportType, ReportDefinition> = {
       { header: "Time Off Request Submit Date", key: "requestSubmitDate", type: "date" },
       { header: "Time Off Start Date", key: "timeOffStartDate", type: "date" },
       { header: "Time Off End Date", key: "timeOffEndDate", type: "date" },
+      { header: "Start Time", key: "startTime", type: "time" },
+      { header: "End Time", key: "endTime", type: "time" },
       { header: "Total Hours", key: "totalHours", type: "number" },
       { header: "Approval Status", key: "approvalStatus" },
       { header: "Comments", key: "comments" }
@@ -71,6 +77,8 @@ const REPORT_DEFINITIONS: Record<ReportType, ReportDefinition> = {
       { header: "Time Off Request Submit Date", key: "requestSubmitDate", type: "date" },
       { header: "Time Off Start Date", key: "timeOffStartDate", type: "date" },
       { header: "Time Off End Date", key: "timeOffEndDate", type: "date" },
+      { header: "Start Time", key: "startTime", type: "time" },
+      { header: "End Time", key: "endTime", type: "time" },
       { header: "Total Hours", key: "totalHours", type: "number" },
       { header: "Comments", key: "comments" }
     ]
@@ -84,6 +92,8 @@ const REPORT_DEFINITIONS: Record<ReportType, ReportDefinition> = {
       { header: "Time Off Request Submit Date", key: "requestSubmitDate", type: "date" },
       { header: "Time Off Start Date", key: "timeOffStartDate", type: "date" },
       { header: "Time Off End Date", key: "timeOffEndDate", type: "date" },
+      { header: "Start Time", key: "startTime", type: "time" },
+      { header: "End Time", key: "endTime", type: "time" },
       { header: "Total Hours", key: "totalHours", type: "number" },
       { header: "Approval Status", key: "approvalStatus" },
       { header: "Comments", key: "comments" }
@@ -201,17 +211,6 @@ function requestDateInRange(value: string, startDate: string, endDate: string) {
   return date >= startDate && date <= endDate;
 }
 
-function inclusiveDayCount(startDate: string, endDate: string) {
-  const start = parseLocalDate(startDate);
-  const end = parseLocalDate(endDate);
-  const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
-  return Math.max(days, 1);
-}
-
-function totalHours(startDate: string, endDate: string) {
-  return inclusiveDayCount(startDate, endDate) * 8;
-}
-
 function approvalStatusLabel(status: RequestStatus) {
   switch (status) {
     case "approved":
@@ -243,7 +242,9 @@ function buildTimeOffReportRows(data: DashboardData, hrFlags: Map<string, string
     requestSubmitDate: request.created_at,
     timeOffStartDate: request.start_date,
     timeOffEndDate: request.end_date,
-    totalHours: totalHours(request.start_date, request.end_date),
+    startTime: request.start_time ?? null,
+    endTime: request.end_time ?? null,
+    totalHours: timeOffReportHours(request),
     approvalStatus: approvalStatusLabel(request.status),
     comments: commentsForRequest(request),
     rawStatus: request.status
@@ -278,6 +279,9 @@ function displayCell(row: TimeOffReportRow, column: ExcelReportColumn<TimeOffRep
 
   if (column.type === "date" && typeof value === "string") {
     return formatShortDate(value.slice(0, 10));
+  }
+  if (column.type === "time" && typeof value === "string") {
+    return formatTime(value);
   }
 
   return String(value ?? "");
@@ -316,6 +320,7 @@ export function AdminReportsDashboard({ data }: { data: DashboardData }) {
             </h2>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-harbor-midnight/62">
               Preview and download time off request reports using the selected Excel template.
+              Timed requests use their actual start and end times; full days count as eight hours.
               HR attention flags appear when time off patterns match repeated Monday/Friday
               or repeated day-of-week criteria.
             </p>
@@ -398,7 +403,7 @@ export function AdminReportsDashboard({ data }: { data: DashboardData }) {
 
         {previewRows.length > 0 ? (
           <div className="mt-4 overflow-x-auto">
-            <table className="w-full min-w-[980px] border-separate border-spacing-0 text-left text-sm">
+            <table className="w-full min-w-[1180px] border-separate border-spacing-0 text-left text-sm">
               <thead>
                 <tr className="text-xs uppercase tracking-[0.08em] text-harbor-ocean">
                   {selectedDefinition.columns.map((column) => (
