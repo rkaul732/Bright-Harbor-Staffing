@@ -165,8 +165,13 @@ export function TimeOffRequestForm({
             {programName === "Ocean Academy" ? <>
               <option value="personal">Personal time</option>
               <option value="birthday">Birthday</option>
-            </> : <option value="vacation">Vacation</option>}
-            <option value="sick">{programName === "Ocean Academy" ? "Sick" : "Sick time"}</option>
+              <option value="sick">Sick</option>
+            </> : <>
+              <option value="vacation">Vacation</option>
+              <option value="sick">Sick time</option>
+              <option value="admin">Admin</option>
+              <option value="training">Training</option>
+            </>}
           </select>
         </label>
         <label className="block">

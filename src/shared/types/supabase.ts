@@ -200,7 +200,7 @@ type TimeOffRequestRow = {
   program_name: ProgramName;
   start_date: string;
   end_date: string;
-  leave_type: "vacation" | "personal" | "birthday" | "sick" | null;
+  leave_type: "vacation" | "personal" | "birthday" | "sick" | "admin" | "training" | null;
   start_time: string | null;
   end_time: string | null;
   reason: string;

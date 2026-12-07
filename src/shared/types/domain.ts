@@ -183,7 +183,7 @@ export type ShiftRequest = {
   created_at: string;
 };
 
-export type TimeOffType = "vacation" | "personal" | "birthday" | "sick";
+export type TimeOffType = "vacation" | "personal" | "birthday" | "sick" | "admin" | "training";
 
 export type TimeOffRequest = {
   id: string;

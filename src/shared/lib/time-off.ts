@@ -11,6 +11,8 @@ export function getTimeOffTypeLabel(type: TimeOffType | null | undefined) {
   if (type === "personal") return "Personal time";
   if (type === "birthday") return "Birthday";
   if (type === "sick") return "Sick time";
+  if (type === "admin") return "Admin";
+  if (type === "training") return "Training";
   return "Time off";
 }
 

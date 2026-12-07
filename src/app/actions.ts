@@ -42,7 +42,8 @@ import type {
   ProgramName,
   RequestStatus,
   ShiftPost,
-  SkillName
+  SkillName,
+  TimeOffType
 } from "@/shared/types/domain";
 
 type ActionState = {
@@ -643,7 +644,7 @@ async function sendAutomatedTimeOffEmail({
     program_name: string;
     start_date: string;
     end_date: string;
-    leave_type?: "vacation" | "personal" | "birthday" | "sick" | null;
+    leave_type?: TimeOffType | null;
     start_time?: string | null;
     end_time?: string | null;
     reason: string;
@@ -2265,7 +2266,7 @@ export async function submitTimeOffRequestAction(
       program_name: programSchema,
       start_date: dateSchema,
       end_date: dateSchema,
-      leave_type: z.enum(["vacation", "personal", "birthday", "sick"]),
+      leave_type: z.enum(["vacation", "personal", "birthday", "sick", "admin", "training"]),
       time_mode: z.enum(["full_day", "specific_hours"]),
       start_time: z.string(),
       end_time: z.string(),
@@ -2292,7 +2293,7 @@ export async function submitTimeOffRequestAction(
   const { program_name: programName, leave_type: leaveType, time_mode: timeMode } = parsed.data;
   if (programName === "Ocean Academy"
     ? !["personal", "birthday", "sick"].includes(leaveType)
-    : !["vacation", "sick"].includes(leaveType)) {
+    : !["vacation", "sick", "admin", "training"].includes(leaveType)) {
     return { ok: false, message: "Choose a time off type available for this program." };
   }
   if (timeMode === "specific_hours") {
