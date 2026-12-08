@@ -11,7 +11,7 @@ import {
 } from "@/app/actions";
 import { getProgramLabel } from "@/shared/lib/constants";
 import { formatShortDate } from "@/shared/lib/dates";
-import { MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { datesInRange, hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSelectionKey, type TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
 import { ActionFeedback } from "@/shared/components/ActionFeedback";
@@ -162,16 +162,9 @@ export function TimeOffRequestForm({
         <label className="block">
           <span className="label">Time off type</span>
           <select name="leave_type" value={leaveType} onChange={(event) => setLeaveType(event.target.value as TimeOffType)} className="field mt-1.5" required>
-            {programName === "Ocean Academy" ? <>
-              <option value="personal">Personal time</option>
-              <option value="birthday">Birthday</option>
-              <option value="sick">Sick</option>
-            </> : <>
-              <option value="vacation">Vacation</option>
-              <option value="sick">Sick time</option>
-              <option value="admin">Admin</option>
-              <option value="training">Training</option>
-            </>}
+            {getAvailableTimeOffTypes(programName).map((type) => (
+              <option key={type} value={type}>{getTimeOffTypeLabel(type)}</option>
+            ))}
           </select>
         </label>
         <label className="block">

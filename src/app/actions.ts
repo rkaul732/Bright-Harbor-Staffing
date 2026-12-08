@@ -21,7 +21,7 @@ import { createSupabaseServerClient } from "@/shared/lib/supabase/server";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } from "@/shared/lib/password";
 import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
-import { getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { isHelenRebeccaOceanReviewException } from "@/shared/lib/ocean-review-exception.server";
 import { datesInRange, hasTeamTimeOffCoordination, teamTimeOffSelectionKey } from "@/shared/lib/team-time-off";
 import { getApprovedTeamTimeOffOverlap } from "@/shared/lib/team-time-off.server";
@@ -2266,7 +2266,7 @@ export async function submitTimeOffRequestAction(
       program_name: programSchema,
       start_date: dateSchema,
       end_date: dateSchema,
-      leave_type: z.enum(["vacation", "personal", "birthday", "sick", "admin", "training"]),
+      leave_type: z.enum(["vacation", "personal", "sick", "admin", "training"]),
       time_mode: z.enum(["full_day", "specific_hours"]),
       start_time: z.string(),
       end_time: z.string(),
@@ -2291,9 +2291,7 @@ export async function submitTimeOffRequestAction(
   }
 
   const { program_name: programName, leave_type: leaveType, time_mode: timeMode } = parsed.data;
-  if (programName === "Ocean Academy"
-    ? !["personal", "birthday", "sick"].includes(leaveType)
-    : !["vacation", "sick", "admin", "training"].includes(leaveType)) {
+  if (!getAvailableTimeOffTypes(programName).includes(leaveType)) {
     return { ok: false, message: "Choose a time off type available for this program." };
   }
   if (timeMode === "specific_hours") {
