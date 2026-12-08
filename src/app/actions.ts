@@ -2266,7 +2266,7 @@ export async function submitTimeOffRequestAction(
       program_name: programSchema,
       start_date: dateSchema,
       end_date: dateSchema,
-      leave_type: z.enum(["vacation", "personal", "sick", "admin", "training"]),
+      leave_type: z.enum(["vacation", "personal", "birthday", "sick", "admin", "training"]),
       time_mode: z.enum(["full_day", "specific_hours"]),
       start_time: z.string(),
       end_time: z.string(),
