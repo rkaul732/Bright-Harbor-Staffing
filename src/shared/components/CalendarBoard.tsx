@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ListFilter } from "lucide-react";
+import { CalendarDays, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, ListFilter, X } from "lucide-react";
 import { getProgramLabel, getRelatedProgramNames, LOCATIONS } from "@/shared/lib/constants";
 import {
   addMonths,
@@ -121,34 +121,48 @@ export function CalendarBoard({
   const [monthDate, setMonthDate] = useState(() => new Date());
   const [selectedDate, setSelectedDate] = useState(todayISO());
   const [location, setLocation] = useState<LocationName | "all">("all");
-  const [timeOffView, setTimeOffView] = useState<"team" | "supervisors" | "all-agency">(initialTimeOffView);
+  const [timeOffView, setTimeOffView] = useState<"team" | "supervisors" | "all-agency" | "program">(initialTimeOffView);
   const [nameFilter, setNameFilter] = useState("");
-  const [timeOffProgramFilter, setTimeOffProgramFilter] = useState<ProgramName | "all">("all");
+  const [selectedProgram, setSelectedProgram] = useState<ProgramName | null>(null);
+  const [programSearch, setProgramSearch] = useState("");
+  const [showProgramPicker, setShowProgramPicker] = useState(false);
   const [selectedTimeOff, setSelectedTimeOff] = useState<CalendarTimeOffEntry | null>(null);
 
   const filteredShifts = useMemo(() => {
-    return timeOffView === "team" || !showTimeOffView
-      ? shifts.filter((shift) => location === "all" || shift.location_name === location)
-      : [];
-  }, [location, shifts, showTimeOffView, timeOffView]);
+    if (timeOffView === "team" || !showTimeOffView) {
+      return shifts.filter((shift) => location === "all" || shift.location_name === location);
+    }
+    if (timeOffView === "program" && selectedProgram) {
+      const selectedPrograms = new Set(getRelatedProgramNames(selectedProgram));
+      return shifts.filter((shift) =>
+        selectedPrograms.has(shift.program_name) && (location === "all" || shift.location_name === location)
+      );
+    }
+    return [];
+  }, [location, selectedProgram, shifts, showTimeOffView, timeOffView]);
 
   const teamPrograms = new Set(teamProgramNames.flatMap(getRelatedProgramNames));
-  const calendarProgramOptions = [...new Set(timeOffRequests.map((request) => request.program_name))]
+  const calendarProgramOptions = [...new Set([...teamProgramNames, ...timeOffRequests.map((request) => request.program_name)])]
     .sort((first, second) => getProgramLabel(first).localeCompare(getProgramLabel(second)));
+  const matchingProgramOptions = calendarProgramOptions.filter((programName) =>
+    getProgramLabel(programName).toLowerCase().includes(programSearch.trim().toLowerCase())
+  );
   const normalizedNameFilter = nameFilter.trim().toLowerCase();
   const visibleTimeOffRequests = timeOffRequests.filter((request) =>
     (request.status === "approved" || showPendingTimeOff && request.status === "pending_supervisor_approval") && (
       !showTimeOffView || timeOffView === "all-agency" && allowAllAgencyView ||
       timeOffView === "supervisors" && request.isSupervisor ||
-      timeOffView === "team" && teamPrograms.has(request.program_name)
+      timeOffView === "team" && teamPrograms.has(request.program_name) ||
+      timeOffView === "program" && selectedProgram !== null &&
+        getRelatedProgramNames(selectedProgram).includes(request.program_name)
     ) && (!showTimeOffFilters || (
-      request.employee_name.toLowerCase().includes(normalizedNameFilter) &&
-      (timeOffProgramFilter === "all" || request.program_name === timeOffProgramFilter)
+      request.employee_name.toLowerCase().includes(normalizedNameFilter)
     ))
   );
   const visibleBlackouts = useMemo(
-    () => timeOffView === "team" || !showTimeOffView ? blackouts : [],
-    [blackouts, showTimeOffView, timeOffView]
+    () => timeOffView === "team" || !showTimeOffView ||
+      (timeOffView === "program" && selectedProgram === "Ocean Academy") ? blackouts : [],
+    [blackouts, selectedProgram, showTimeOffView, timeOffView]
   );
 
   const timeOffByDate = useMemo(() => {
@@ -215,16 +229,29 @@ export function CalendarBoard({
                 <span>View</span>
                 <select
                   value={timeOffView}
-                  onChange={(event) => setTimeOffView(event.target.value as typeof timeOffView)}
+                  onChange={(event) => {
+                    if (event.target.value === "program") {
+                      setProgramSearch("");
+                      setShowProgramPicker(true);
+                    } else {
+                      setTimeOffView(event.target.value as "team" | "supervisors" | "all-agency");
+                    }
+                  }}
                   className="appearance-none bg-transparent pr-4 text-sm font-medium text-harbor-midnight outline-none"
                   aria-label="View time off"
                 >
                   <option value="team">My Team</option>
                   <option value="supervisors">Supervisors</option>
                   {allowAllAgencyView ? <option value="all-agency">All Agency</option> : null}
+                  {showTimeOffFilters ? <option value="program">{selectedProgram ? `Program: ${getProgramLabel(selectedProgram)}` : "All programs"}</option> : null}
                 </select>
                 <ChevronDown className="pointer-events-none absolute right-2 h-3 w-3 text-harbor-ocean" aria-hidden="true" />
               </label>
+            ) : null}
+            {showTimeOffFilters && timeOffView === "program" ? (
+              <button type="button" onClick={() => { setProgramSearch(""); setShowProgramPicker(true); }} className="word-button">
+                Change program
+              </button>
             ) : null}
             <button
               type="button"
@@ -269,7 +296,7 @@ export function CalendarBoard({
         </div>
         {showTimeOffFilters ? (
           <div className="mt-3 flex flex-wrap gap-2 border-t border-harbor-ocean/10 pt-3">
-            <label className="min-w-48 flex-1 sm:max-w-xs">
+            <label className="w-full sm:max-w-sm">
               <span className="sr-only">Filter calendar by name</span>
               <input
                 type="search"
@@ -279,23 +306,10 @@ export function CalendarBoard({
                 placeholder="Filter calendar by name"
               />
             </label>
-            <label className="min-w-44 flex-1 sm:max-w-xs">
-              <span className="sr-only">Filter calendar by program</span>
-              <select
-                value={timeOffProgramFilter}
-                onChange={(event) => setTimeOffProgramFilter(event.target.value as ProgramName | "all")}
-                className="field"
-              >
-                <option value="all">All programs</option>
-                {calendarProgramOptions.map((programName) => (
-                  <option key={programName} value={programName}>{getProgramLabel(programName)}</option>
-                ))}
-              </select>
-            </label>
           </div>
         ) : null}
 
-        {mode !== "by-name" && !codeRedStaffing && (!showTimeOffView || timeOffView === "team") ? (
+        {mode !== "by-name" && !codeRedStaffing && (!showTimeOffView || timeOffView === "team" || timeOffView === "program") ? (
           <label className={cn("flex items-center gap-2 rounded-lg border border-harbor-ocean/10 bg-harbor-mist px-3 py-2 sm:max-w-xs", compact ? "mt-2" : "mt-4")}>
             <ListFilter className="h-4 w-4 text-harbor-ocean" aria-hidden="true" />
             <select
@@ -485,7 +499,7 @@ export function CalendarBoard({
   }
 
   return (
-    <section className={cn("panel overflow-hidden", compact && "max-w-[54rem] text-sm")}>
+    <section className={cn("panel w-full min-w-0 overflow-hidden", compact && "text-sm")}>
       {renderCalendarChrome()}
 
       {mode === "month" ? (
@@ -528,7 +542,7 @@ export function CalendarBoard({
 
           {dayBlackouts.length > 0 ? <div className="mb-4 space-y-2">{dayBlackouts.map((blackout) => <p key={blackout.id} className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm font-medium text-red-900">Ocean Academy blackout{blackout.note ? ` · ${blackout.note}` : ""}</p>)}</div> : null}
 
-          {timeOffView !== "team" && showTimeOffView ? null : dayShifts.length > 0 ? (
+          {timeOffView !== "team" && timeOffView !== "program" && showTimeOffView ? null : dayShifts.length > 0 ? (
             <div className="grid gap-3 lg:grid-cols-2">
               {dayShifts.map((shift) => (
                 <ShiftCard key={shift.id} shift={shift} compact>
@@ -568,8 +582,8 @@ export function CalendarBoard({
           ) : null}
 
           <div className="mt-4 text-xs text-harbor-midnight/50">
-            Showing {timeOffView === "team" || !showTimeOffView
-              ? `${dayShifts.length} shift${dayShifts.length === 1 ? "" : "s"}`
+            Showing {timeOffView === "team" || timeOffView === "program" || !showTimeOffView
+              ? `${dayShifts.length} shift${dayShifts.length === 1 ? "" : "s"} and ${dayTimeOff.length} time off ${dayTimeOff.length === 1 ? "entry" : "entries"}`
               : `${dayTimeOff.length} time off ${dayTimeOff.length === 1 ? "entry" : "entries"}`} for{" "}
             {formatShortDate(selectedDate)}.
           </div>
@@ -589,6 +603,31 @@ export function CalendarBoard({
             </dl>
             <button type="button" className="primary-button mt-5 w-full" onClick={() => setSelectedTimeOff(null)}>Close</button>
           </div>
+        </div>
+      ) : null}
+      {showProgramPicker ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/55 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowProgramPicker(false); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="calendar-program-picker-title" className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="label">Calendar view</p>
+                <h3 id="calendar-program-picker-title" className="mt-1 text-xl font-semibold text-harbor-midnight">Choose a program</h3>
+              </div>
+              <button type="button" onClick={() => setShowProgramPicker(false)} className="ghost-button p-2" aria-label="Close program picker"><X className="h-4 w-4" /></button>
+            </div>
+            <label className="mt-4 block">
+              <span className="text-sm font-medium text-harbor-midnight">Type the program you want to view</span>
+              <input autoFocus type="search" value={programSearch} onChange={(event) => setProgramSearch(event.target.value)} className="field mt-2" placeholder="Search programs" />
+            </label>
+            <div className="mt-3 max-h-64 space-y-1 overflow-y-auto">
+              {matchingProgramOptions.map((programName) => (
+                <button key={programName} type="button" onClick={() => { setSelectedProgram(programName); setTimeOffView("program"); setShowProgramPicker(false); }} className="block w-full rounded-lg px-3 py-2 text-left text-sm text-harbor-midnight hover:bg-harbor-mist focus-visible:outline focus-visible:outline-2 focus-visible:outline-harbor-ocean">
+                  {getProgramLabel(programName)}
+                </button>
+              ))}
+              {matchingProgramOptions.length === 0 ? <p className="px-3 py-2 text-sm text-harbor-midnight/60">No programs match that search.</p> : null}
+            </div>
+          </section>
         </div>
       ) : null}
     </section>

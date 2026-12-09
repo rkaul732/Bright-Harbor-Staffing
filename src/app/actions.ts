@@ -597,7 +597,10 @@ async function sendReviewerSubmissionNotifications({
       timeZone: "America/New_York", timeZoneName: "short"
     }).format(new Date(submittedAt)))}.</p><p><strong>Request Summary</strong><br>${renderRequestSummaryHtml(requestSummary)}</p>`;
     const results = await Promise.all(eligibleRecipients.map(async (recipient) => {
-      const bodyHtml = `${requestDetailsHtml}<p><a href="${appBaseUrl()}${recipient.role === "admin" ? "/admin" : "/supervisor"}" style="color:#346990;font-weight:700;">Review the request in the staffing portal</a></p>`;
+      const reviewPath = requestKind === "time off"
+        ? `/review-request?id=${encodeURIComponent(requestId)}`
+        : recipient.role === "admin" ? "/admin" : "/supervisor";
+      const bodyHtml = `${requestDetailsHtml}<p><a href="${appBaseUrl()}${reviewPath}" style="color:#346990;font-weight:700;">Review the request in the staffing portal</a></p>`;
       const sent = await sendSubmissionEmail({
         to: recipient.email,
         subject,

@@ -537,7 +537,7 @@ function AdminDashboardHome({
               showTimeOffView
               allowAllAgencyView={role === "supervisor" || canManageAccountTypes}
               showPendingTimeOff={canManageAccountTypes}
-              showTimeOffFilters={canManageAccountTypes}
+              showTimeOffFilters={role === "admin"}
               initialTimeOffView={canManageAccountTypes ? "all-agency" : "team"}
               blackouts={visibleData.oceanAcademyBlackouts}
               showByNameView
