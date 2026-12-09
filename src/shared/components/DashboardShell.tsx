@@ -1,5 +1,6 @@
 import { Bell } from "lucide-react";
-import { hasAdminAccess, hasSuperAdminAccess, hasSupervisorAccess } from "@/shared/lib/access";
+import { hasAdminAccess, hasProfileReviewAccess, hasSuperAdminAccess, hasSupervisorAccess } from "@/shared/lib/access";
+import { isProfileReviewNotification } from "@/shared/lib/profile-review";
 import { ProfileMenu } from "@/shared/components/ProfileMenu";
 import type { AppRole, DashboardData } from "@/shared/types/domain";
 
@@ -16,6 +17,7 @@ export function DashboardShell({
 }) {
   const canAccessReviewTools = hasAdminAccess(data) || hasSupervisorAccess(data);
   const canManageAccountTypes = hasSuperAdminAccess(data);
+  const canReviewProfiles = hasProfileReviewAccess(data);
   const viewAsMembers = canManageAccountTypes
     ? data.users
         .filter((member) => member.id !== data.currentUser.id)
@@ -24,8 +26,9 @@ export function DashboardShell({
     : [];
   const roleNotifications = data.notifications.filter(
     (notification) =>
-      notification.user_id === data.currentUser.id ||
-      (notification.user_id === null && (notification.role === role || notification.role === "all"))
+      (!isProfileReviewNotification(notification.title) || canReviewProfiles) &&
+      (notification.user_id === data.currentUser.id ||
+        (notification.user_id === null && (notification.role === role || notification.role === "all")))
   );
 
   return (

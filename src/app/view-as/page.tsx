@@ -10,7 +10,7 @@ import { PendingAdminAccess } from "@/features/auth/components/PendingAdminAcces
 import { ViewAsMemberPicker } from "@/features/admin/components/ViewAsMemberPicker";
 import { hasAdminAccess, hasSuperAdminAccess, hasSupervisorAccess } from "@/shared/lib/access";
 import { createMemberPreviewData, getDashboardData } from "@/shared/lib/dashboard-data";
-import { getApprovedCalendarTimeOffForViewer, scopeEmployeeViewRequests } from "@/shared/lib/calendar-time-off.server";
+import { getCalendarTimeOffForViewer, scopeEmployeeViewRequests } from "@/shared/lib/calendar-time-off.server";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { getTeamTimeOffDatesForCalendar } from "@/shared/lib/team-time-off.server";
@@ -78,7 +78,7 @@ export default async function ViewAsPage({
       const admin = createSupabaseAdminClient();
       const [viewsResult, notificationsResult, savedShiftsResult, recipientResults] = await Promise.all([
         admin.from("request_views").select("reviewer_id,request_kind,request_id,viewed_at").eq("reviewer_id", member.id),
-        admin.from("notifications").select("*").or(`user_id.eq.${member.id},role.eq.${member.role},role.eq.all`),
+        admin.from("notifications").select("*").or(`user_id.eq.${member.id},role.eq.${member.role},role.eq.all`).order("created_at", { ascending: false }),
         admin.from("saved_shifts").select("*").eq("user_id", member.id),
         Promise.all(data.timeOffRequests.map((request) =>
           admin.rpc("request_review_recipients", {
@@ -124,7 +124,7 @@ export default async function ViewAsPage({
   const employeeCalendarView = screen === "employee" ||
     (screen === "supervisor" && !hasSupervisorAccess(previewData));
   const previewCalendarTimeOff = ["employee", "supervisor", "admin"].includes(screen)
-    ? await getApprovedCalendarTimeOffForViewer(previewData, { hideNames: employeeCalendarView })
+    ? await getCalendarTimeOffForViewer(previewData, { hideNames: employeeCalendarView })
     : [];
   const previewTeamAvailability = screen === "employee"
     ? await getTeamTimeOffDatesForCalendar(

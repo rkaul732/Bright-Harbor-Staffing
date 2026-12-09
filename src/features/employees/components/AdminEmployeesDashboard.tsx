@@ -4,7 +4,7 @@ import { EmptyState } from "@/shared/components/EmptyState";
 import { StatusBadge } from "@/shared/components/StatusBadge";
 import { PROGRAMS, getProfileProgramNames, getProgramLabel } from "@/shared/lib/constants";
 import { formatShortDate } from "@/shared/lib/dates";
-import { hasSuperAdminAccess } from "@/shared/lib/access";
+import { hasProfileReviewAccess, hasSuperAdminAccess } from "@/shared/lib/access";
 import { EmployeeAccountInviteForm } from "@/features/employees/components/EmployeeAccountInviteForm";
 import { ProgramChangeApprovalControls } from "@/features/employees/components/EmployeeProfileApprovalControls";
 import { ProgramAssignmentControls } from "@/features/employees/components/ProgramAssignmentControls";
@@ -19,7 +19,7 @@ type EmployeeRecord = {
 };
 
 function employeeRecords(data: DashboardData): EmployeeRecord[] {
-  const canSeeAllRoles = hasSuperAdminAccess(data);
+  const canSeeAllRoles = hasSuperAdminAccess(data) || hasProfileReviewAccess(data);
   return data.users
     .filter((user) => canSeeAllRoles || user.role === "employee")
     .map((user) => ({
@@ -79,7 +79,7 @@ function formatLastLogin(value?: string | null) {
 
 export function AdminEmployeesDashboard({ data }: { data: DashboardData }) {
   const employees = employeeRecords(data);
-  const canManageReviewers = hasSuperAdminAccess(data);
+  const canManageReviewers = hasProfileReviewAccess(data);
   const currentAdminProfile = data.adminProfiles.find(
     (profile) => profile.user_id === data.currentUser.id
   );
@@ -92,13 +92,13 @@ export function AdminEmployeesDashboard({ data }: { data: DashboardData }) {
     : (currentAdminProfile?.program_names ?? currentSupervisorProfile?.program_names ?? []);
   const canEditPrograms = !isSupervisorView;
   const activeProfiles = employees.filter((employee) => employee.profile?.status !== "suspended" && employee.profile);
-  const pendingProgramChanges = employees.filter((employee) =>
+  const pendingProgramChanges = canManageReviewers ? employees.filter((employee) =>
     employee.user.role === "employee"
       ? employee.workerProfile?.status === "pending"
       : employee.user.role === "supervisor"
         ? employee.supervisorProfile?.requested_program_names != null
         : employee.adminProfile?.requested_program_names != null
-  );
+  ) : [];
   const missingProfiles = employees.filter((employee) => !employee.profile);
 
   return (
@@ -255,7 +255,6 @@ function EmployeeRow({
   allowedProgramNames: ProgramName[];
 }) {
   const { user, profile, workerProfile, supervisorProfile, adminProfile } = employee;
-  const reviewerProfile = user.role === "admin" || user.role === "supervisor";
   const canEditThisPrograms = canEditPrograms && !adminProfile?.is_super_admin;
   const pendingProgramChange = user.role === "employee"
     ? workerProfile?.status === "pending"
@@ -316,9 +315,9 @@ function EmployeeRow({
         )}
       </td>
       <td className="border-b border-harbor-ocean/10 px-3 py-2.5">
-        {pendingProgramChange && profile && (!reviewerProfile || canManageReviewers) ? (
+        {pendingProgramChange && profile && canManageReviewers ? (
           <ProgramChangeApprovalControls profileId={profile.id} profileRole={user.role} />
-        ) : <span className="text-xs text-harbor-midnight/45">{pendingProgramChange ? "Super admin review" : "No program change"}</span>}
+        ) : <span className="text-xs text-harbor-midnight/45">{pendingProgramChange ? "Pending profile review" : "No program change"}</span>}
       </td>
     </tr>
   );

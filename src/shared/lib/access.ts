@@ -1,4 +1,5 @@
 import type { DashboardData } from "@/shared/types/domain";
+import { isStaffProfileReviewer } from "@/shared/lib/profile-review";
 
 export function hasAdminAccess(data: DashboardData) {
   return (
@@ -31,4 +32,8 @@ export function hasSuperAdminAccess(data: DashboardData) {
         profile.is_super_admin === true
     )
   );
+}
+
+export function hasProfileReviewAccess(data: DashboardData) {
+  return hasAdminAccess(data) && isStaffProfileReviewer(data.currentUser.email);
 }

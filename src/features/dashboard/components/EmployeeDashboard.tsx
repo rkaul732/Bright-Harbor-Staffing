@@ -27,7 +27,7 @@ import {
   MyCalendarBoard,
   type MyCalendarEvent
 } from "@/features/dashboard/components/MyCalendarBoard";
-import { parseLocalDate, sortShifts, todayEasternISO, todayISO } from "@/shared/lib/dates";
+import { formatEasternTimestamp, parseLocalDate, sortShifts, todayEasternISO, todayISO } from "@/shared/lib/dates";
 import { formatTimeOffHours, formatTimeOffSchedule, getTimeOffTypeLabel } from "@/shared/lib/time-off";
 import { getOwnTimeOffProgramNames } from "@/shared/lib/own-time-off-programs";
 import type { TeamTimeOffDate } from "@/shared/lib/team-time-off";
@@ -658,6 +658,12 @@ function TimeOffCard({ request }: { request: TimeOffRequest }) {
       <p className="mt-2 text-xs text-harbor-midnight/50">
         {getProgramLabel(request.program_name)}
       </p>
+      {request.reviewed_at && (request.status === "approved" || request.status === "declined") ? (
+        <p className="mt-2 text-xs text-harbor-midnight/60">
+          {request.status === "approved" ? "Approved" : "Declined"} on{" "}
+          <time dateTime={request.reviewed_at}>{formatEasternTimestamp(request.reviewed_at)}</time>
+        </p>
+      ) : null}
       {request.review_comment ? (
         <p className="mt-3 rounded-lg bg-harbor-mist p-3 text-sm leading-6 text-harbor-midnight/70">
           <span className="font-medium text-harbor-midnight">Admin comment:</span>{" "}

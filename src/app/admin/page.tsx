@@ -3,7 +3,7 @@ import { SupervisorDashboard } from "@/features/dashboard/components/SupervisorD
 import { PendingAdminAccess } from "@/features/auth/components/PendingAdminAccess";
 import { hasAdminAccess } from "@/shared/lib/access";
 import { getDashboardData } from "@/shared/lib/dashboard-data";
-import { getApprovedCalendarTimeOffForViewer } from "@/shared/lib/calendar-time-off.server";
+import { getCalendarTimeOffForViewer } from "@/shared/lib/calendar-time-off.server";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +18,6 @@ export default async function AdminPage() {
     redirect("/employee");
   }
 
-  const approvedCalendarTimeOff = await getApprovedCalendarTimeOffForViewer(data);
+  const approvedCalendarTimeOff = await getCalendarTimeOffForViewer(data);
   return <SupervisorDashboard data={data} role="admin" showAdminModeration approvedCalendarTimeOff={approvedCalendarTimeOff} />;
 }

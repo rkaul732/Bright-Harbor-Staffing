@@ -66,6 +66,19 @@ export function formatLongDate(value: string) {
   }).format(parseLocalDate(value));
 }
 
+export function formatEasternTimestamp(value: string) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    month: "2-digit",
+    day: "2-digit",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short"
+  }).format(new Date(value));
+}
+
 export function formatTimeRange(shift: Pick<ShiftPost, "start_time" | "end_time">) {
   return `${formatTime(shift.start_time)} - ${formatTime(shift.end_time)}`;
 }

@@ -23,6 +23,7 @@ import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } fro
 import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
 import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { isHelenRebeccaOceanReviewException } from "@/shared/lib/ocean-review-exception.server";
+import { isStaffProfileReviewer, STAFF_PROFILE_REVIEWER_EMAILS } from "@/shared/lib/profile-review";
 import { datesInRange, hasTeamTimeOffCoordination, teamTimeOffSelectionKey } from "@/shared/lib/team-time-off";
 import { getApprovedTeamTimeOffOverlap } from "@/shared/lib/team-time-off.server";
 import { escapeEmailHtml, sendDecisionEmail, sendSubmissionEmail } from "@/shared/lib/decision-email";
@@ -138,7 +139,7 @@ function appBaseUrl() {
   ).replace(/\/$/, "");
 }
 
-async function notifyAdminsInApp({
+async function notifyStaffProfileReviewersInApp({
   staffName,
   staffEmail,
   role,
@@ -154,20 +155,27 @@ async function notifyAdminsInApp({
   }
 
   const adminClient = createSupabaseAdminClient();
-  await adminClient.from("notifications").insert({
-    user_id: null,
-    role: "admin",
-    title: "Program change ready for review",
-    body:
-      staffName +
-      " (" +
-      staffEmail +
-      ") " +
-      message +
-      " Open the " +
-      role +
-      " profile in Admin View."
-  });
+  const { data: reviewers, error: lookupError } = await adminClient
+    .from("users")
+    .select("id,email")
+    .in("email", [...STAFF_PROFILE_REVIEWER_EMAILS]);
+  if (lookupError || !reviewers?.length) {
+    console.error("Staff profile reviewers could not be loaded", lookupError);
+    return;
+  }
+
+  const body = `${staffName} (${staffEmail}) ${message} Open the ${role} profile in Admin View.`;
+  const { error: notificationError } = await adminClient.from("notifications").insert(
+    reviewers.map((reviewer) => ({
+      user_id: reviewer.id,
+      role: "admin",
+      title: "Program change ready for review",
+      body
+    }))
+  );
+  if (notificationError) {
+    console.error("Staff profile review notifications could not be saved", notificationError);
+  }
 }
 
 async function getUserForAction(roleHint?: AppRole) {
@@ -957,7 +965,7 @@ export async function updateWorkerProfileAction(
   }
 
   if (needsProgramApproval && requestedProgramsChanged) {
-    await notifyAdminsInApp({
+    await notifyStaffProfileReviewersInApp({
       staffName: fullName,
       staffEmail: user.email,
       role: "employee",
@@ -1825,7 +1833,7 @@ export async function completeStaffSetupAction(
   }
 
   if (programChangePending) {
-    await notifyAdminsInApp({
+    await notifyStaffProfileReviewersInApp({
       staffName: fullName,
       staffEmail: user.email,
       role,
@@ -1906,7 +1914,7 @@ export async function updateSupervisorProfileAction(
   }
 
   if (needsProgramApproval && requestedProgramsChanged) {
-    await notifyAdminsInApp({
+    await notifyStaffProfileReviewersInApp({
       staffName: user.full_name,
       staffEmail: user.email,
       role: "supervisor",
@@ -3066,16 +3074,12 @@ export async function reviewProgramChangeAction(
     return { ok: false, message: "Choose a valid program change." };
   }
 
-  if (profileRole === "employee") {
-    if (reviewer.role !== "admin" && reviewer.role !== "supervisor") {
-      return { ok: false, message: "Only assigned reviewers can review employee programs." };
-    }
-  } else if (!(await isSuperAdminForAction(reviewer))) {
-    return { ok: false, message: "Only super admins can review admin or supervisor programs." };
-  }
-
   if (!isSupabaseConfigured()) {
     return { ok: true, message: `Demo mode: program change ${decision === "approve" ? "approved" : "rejected"}.` };
+  }
+  if (reviewer.role !== "admin" || !isStaffProfileReviewer(reviewer.email) ||
+      !(await getAdminScopeForAction(reviewer.id)).isApproved) {
+    return { ok: false, message: "Only designated staff profile reviewers can review program changes." };
   }
   if (!hasSupabaseServiceRoleKey()) {
     return { ok: false, message: "Program review is unavailable until the server access key is configured." };
@@ -3095,13 +3099,6 @@ export async function reviewProgramChangeAction(
     if (profile.status !== "pending" || sameProgramSet(requested, approved)) {
       return { ok: false, message: "There is no pending program change for this employee." };
     }
-    const scopeError = await scopedProgramAccessError(
-      reviewer,
-      [...new Set([...requested, ...approved])],
-      "review these program changes"
-    );
-    if (scopeError) return scopeError;
-
     const { data: saved, error } = await adminClient.from("worker_profiles")
       .update(decision === "approve"
         ? { approved_program_names: requested, status: "approved", approved_by: reviewer.id, approved_at: new Date().toISOString() }

@@ -4,6 +4,7 @@ import { CODE_RED_BLUE_PROGRAM, CODE_RED_BLUE_SUPERVISOR_EMAIL, getRelatedProgra
 import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { createSupabaseServerClient } from "@/shared/lib/supabase/server";
 import { isHelenRebeccaOceanReviewException, REBECCA_OCEAN_DECEMBER_4_REQUEST_ID } from "@/shared/lib/ocean-review-exception.server";
+import { isProfileReviewNotification, isStaffProfileReviewer } from "@/shared/lib/profile-review";
 import type {
   AdSlot,
   AdminProfile,
@@ -192,7 +193,9 @@ function scopeDashboardDataForCurrentUser(
 
   return {
     ...data,
-    adminProfiles: currentAdminProfile ? [currentAdminProfile] : [],
+    adminProfiles: currentAdminProfile?.status === "approved" && isStaffProfileReviewer(data.currentUser.email)
+      ? data.adminProfiles
+      : currentAdminProfile ? [currentAdminProfile] : [],
     timeOffRequests: data.timeOffRequests.filter((request) => {
       if (request.user_id === data.currentUser.id) return true;
       if (!assignedPrograms.has(request.program_name)) return false;
@@ -376,8 +379,11 @@ export function createMemberPreviewData(
   savedShifts: SavedShift[] = []
 ): DashboardData {
   const memberPrograms = data.workerProfiles.find((profile) => profile.user_id === member.id)?.program_names ?? [];
+  const canReviewProfiles = member.role === "admin" && isStaffProfileReviewer(member.email) &&
+    data.adminProfiles.some((profile) => profile.user_id === member.id && profile.status === "approved");
   const scopedNotifications = notifications.filter((item) =>
-    item.user_id === member.id || (item.user_id === null && (item.role === member.role || item.role === "all"))
+    (!isProfileReviewNotification(item.title) || canReviewProfiles) &&
+    (item.user_id === member.id || (item.user_id === null && (item.role === member.role || item.role === "all")))
   );
   const memberCollections: DashboardCollections = {
     ...data,

@@ -1,11 +1,12 @@
 import "server-only";
 
+import { hasSuperAdminAccess } from "@/shared/lib/access";
 import { getRelatedProgramNames, normalizeAssignedProgramNames } from "@/shared/lib/constants";
 import { getDemoDashboardData } from "@/shared/lib/demo-data";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import type { AppRole, CalendarTimeOffEntry, DashboardData, ProgramName, TimeOffRequest } from "@/shared/types/domain";
 
-type ApprovedCalendarRow = Pick<
+type CalendarTimeOffRow = Pick<
   TimeOffRequest,
   "id" | "user_id" | "employee_name" | "program_name" | "start_date" | "end_date" | "start_time" | "end_time" | "status"
 >;
@@ -21,21 +22,24 @@ function viewerPrograms(data: DashboardData): ProgramName[] {
   return data.adminProfiles.find((profile) => profile.user_id === userId)?.program_names ?? [];
 }
 
-export function scopeApprovedCalendarTimeOff(
+export function scopeCalendarTimeOff(
   data: DashboardData,
-  rows: ApprovedCalendarRow[],
+  rows: CalendarTimeOffRow[],
   roles: Map<string, AppRole>,
   hideNames = data.currentUser.role === "employee"
 ): CalendarTimeOffEntry[] {
+  const canSeeAgencyRequests = hasSuperAdminAccess(data);
   const teamPrograms = new Set(
     normalizeAssignedProgramNames(viewerPrograms(data)).flatMap(getRelatedProgramNames)
   );
 
   return rows.flatMap((request, index) => {
     const requesterRole = roles.get(request.user_id);
-    if (request.status !== "approved" || !requesterRole) return [];
+    if (request.status !== "approved" &&
+        !(canSeeAgencyRequests && request.status === "pending_supervisor_approval")) return [];
+    if (!requesterRole) return [];
     if (hideNames && request.user_id === data.currentUser.id) return [];
-    if (requesterRole !== "supervisor" && !teamPrograms.has(request.program_name)) return [];
+    if (!canSeeAgencyRequests && requesterRole !== "supervisor" && !teamPrograms.has(request.program_name)) return [];
 
     return [{
       id: hideNames ? `anonymous-approved-${index}` : request.id,
@@ -59,13 +63,13 @@ export function scopeEmployeeViewRequests(data: DashboardData): DashboardData {
   };
 }
 
-export async function getApprovedCalendarTimeOffForViewer(
+export async function getCalendarTimeOffForViewer(
   data: DashboardData,
   { hideNames = data.currentUser.role === "employee" }: { hideNames?: boolean } = {}
 ): Promise<CalendarTimeOffEntry[]> {
   if (data.isDemo) {
     const demo = getDemoDashboardData("admin");
-    return scopeApprovedCalendarTimeOff(
+    return scopeCalendarTimeOff(
       data,
       demo.timeOffRequests,
       new Map(demo.users.map((user) => [user.id, user.role])),
@@ -74,9 +78,10 @@ export async function getApprovedCalendarTimeOffForViewer(
   }
   if (!hasSupabaseServiceRoleKey()) return [];
 
+  const canSeeAgencyRequests = hasSuperAdminAccess(data);
   const admin = createSupabaseAdminClient();
   const roles = new Map<string, AppRole>();
-  const requests: ApprovedCalendarRow[] = [];
+  const requests: CalendarTimeOffRow[] = [];
   const pageSize = 500;
 
   for (let start = 0; ; start += pageSize) {
@@ -90,16 +95,16 @@ export async function getApprovedCalendarTimeOffForViewer(
   }
 
   for (let start = 0; ; start += pageSize) {
-    const { data: approved, error } = await admin.from("time_off_requests")
+    const { data: calendarRequests, error } = await admin.from("time_off_requests")
       .select("id,user_id,employee_name,program_name,start_date,end_date,start_time,end_time,status")
-      .eq("status", "approved")
+      .in("status", canSeeAgencyRequests ? ["approved", "pending_supervisor_approval"] : ["approved"])
       .order("start_date", { ascending: true })
       .order("id", { ascending: true })
       .range(start, start + pageSize - 1);
     if (error) throw new Error("Could not load approved calendar time off.");
-    requests.push(...((approved ?? []) as ApprovedCalendarRow[]));
-    if ((approved?.length ?? 0) < pageSize) break;
+    requests.push(...((calendarRequests ?? []) as CalendarTimeOffRow[]));
+    if ((calendarRequests?.length ?? 0) < pageSize) break;
   }
 
-  return scopeApprovedCalendarTimeOff(data, requests, roles, hideNames);
+  return scopeCalendarTimeOff(data, requests, roles, hideNames);
 }

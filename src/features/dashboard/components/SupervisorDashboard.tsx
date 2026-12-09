@@ -25,9 +25,9 @@ import { ActionFeedback } from "@/shared/components/ActionFeedback";
 import { SubmitButton } from "@/shared/components/SubmitButton";
 import { ProgramChangeApprovalControls } from "@/features/employees/components/EmployeeProfileApprovalControls";
 import { StaffAccountInviteForm } from "@/features/admin/components/StaffAccountInviteForm";
-import { formatLongDate, sortShifts } from "@/shared/lib/dates";
+import { formatEasternTimestamp, formatLongDate, sortShifts } from "@/shared/lib/dates";
 import { CODE_RED_BLUE_PROGRAM, PROGRAMS, ROLE_LABELS, getProgramLabel, getRelatedProgramNames } from "@/shared/lib/constants";
-import { hasSuperAdminAccess } from "@/shared/lib/access";
+import { hasProfileReviewAccess, hasSuperAdminAccess } from "@/shared/lib/access";
 import { timeOffReviewerIds } from "@/shared/lib/time-off-routing";
 import { datesInRange } from "@/shared/lib/team-time-off";
 import { formatTimeOffSchedule, getTimeOffTypeLabel } from "@/shared/lib/time-off";
@@ -530,12 +530,15 @@ function AdminDashboardHome({
 
           {!codeRedSupervisor || role === "supervisor" || otherVisibleShifts.length > 0 || canAddOceanAcademyBlackout || visibleData.oceanAcademyBlackouts.length > 0 ? (
             <CalendarBoard
-              title="Team Schedule"
+              title={canManageAccountTypes ? "Agency Time Off & Team Schedule" : "Team Schedule"}
               shifts={codeRedSupervisor ? otherVisibleShifts : visibleAllShifts}
               timeOffRequests={approvedCalendarTimeOff}
               teamProgramNames={programFilter === "all" ? programOptions : getRelatedProgramNames(programFilter)}
               showTimeOffView
-              allowAllAgencyView={role === "supervisor"}
+              allowAllAgencyView={role === "supervisor" || canManageAccountTypes}
+              showPendingTimeOff={canManageAccountTypes}
+              showTimeOffFilters={canManageAccountTypes}
+              initialTimeOffView={canManageAccountTypes ? "all-agency" : "team"}
               blackouts={visibleData.oceanAcademyBlackouts}
               showByNameView
               initialMode="by-name"
@@ -726,7 +729,7 @@ function AdminMiniMetric({ label, value }: { label: string; value: number }) {
 }
 
 type AdminRequestTab = "new" | "pending" | "completed";
-type CompletedRequestFilter = "all" | "approved" | "declined";
+type CompletedRequestFilter = "all" | "approved" | "declined" | "cancelled";
 
 type AdminRequestItem =
   | { type: "shift"; created_at: string; status: ShiftRequest["status"]; request: ShiftRequest }
@@ -826,7 +829,7 @@ function AdminRequestsWorkspace({
     (item) => item.status === "pending_supervisor_approval" && !isNew(item)
   );
   const completed = allRequests.filter(
-    (item) => item.status === "approved" || item.status === "declined"
+    (item) => item.status === "approved" || item.status === "declined" || item.status === "cancelled"
   );
   const completedVisible = completed.filter(
     (item) => completedFilter === "all" || item.status === completedFilter
@@ -918,14 +921,14 @@ function AdminRequestsWorkspace({
 
       {activeTab === "completed" ? (
         <div className="mt-4 flex flex-wrap gap-2">
-          {(["all", "approved", "declined"] as CompletedRequestFilter[]).map((filter) => (
+          {(["all", "approved", "declined", "cancelled"] as CompletedRequestFilter[]).map((filter) => (
             <button
               key={filter}
               type="button"
               onClick={() => setCompletedFilter(filter)}
               className={completedFilter === filter ? "word-button font-semibold" : "word-button"}
             >
-              {filter === "all" ? "All" : filter === "approved" ? "Approved" : "Declined"}
+              {filter === "all" ? "All" : filter === "approved" ? "Approved" : filter === "declined" ? "Declined" : "Cancelled"}
             </button>
           ))}
         </div>
@@ -935,11 +938,11 @@ function AdminRequestsWorkspace({
 
       {searchedRequests.length > 0 ? (
         <div className="mt-4 overflow-x-auto rounded-xl border border-harbor-ocean/15 bg-white">
-          <table className="w-full min-w-[950px] border-collapse text-left text-sm">
+          <table className="w-full min-w-[1150px] border-collapse text-left text-sm">
             <thead className="bg-harbor-mist text-xs font-semibold uppercase tracking-wide text-harbor-ocean">
               <tr>
                 {[
-                  "Employee", "Request", "Program", "Date / shift", "Submitted", "Status", isSuperAdmin ? "Decision By" : "Decision", "Notes"
+                  "Employee", "Request", "Program", "Date / shift", "Submitted", "Status", "Decision time", isSuperAdmin ? "Decision By" : "Decision", "Notes"
                 ].map((heading) => <th key={heading} scope="col" className="px-4 py-3">{heading}</th>)}
               </tr>
             </thead>
@@ -966,8 +969,13 @@ function AdminRequestsWorkspace({
                         <><span className="font-medium">{shift?.title ?? "Shift"}</span><br />{shift ? formatLongDate(shift.shift_date) : "Date unavailable"}</>
                       ) : formatTimeOffSchedule(item.request)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-harbor-midnight/70">{new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(item.created_at))}</td>
+                    <td className="whitespace-nowrap px-4 py-4 text-harbor-midnight/70"><time dateTime={item.created_at}>{formatEasternTimestamp(item.created_at)}</time></td>
                     <td className="px-4 py-4"><RequestQueueStatus status={item.status} /></td>
+                    <td className="whitespace-nowrap px-4 py-4 text-harbor-midnight/70">
+                      {item.request.reviewed_at ? (
+                        <time dateTime={item.request.reviewed_at}>{formatEasternTimestamp(item.request.reviewed_at)}</time>
+                      ) : item.status === "approved" || item.status === "declined" ? "Not recorded" : "—"}
+                    </td>
                     <td className="px-4 py-4">
                       {isSuperAdmin && (item.status === "approved" || item.status === "declined") ? (
                         <span className="mb-2 block font-medium text-harbor-midnight">
@@ -988,7 +996,8 @@ function AdminRequestsWorkspace({
                           />
                           <ResendTimeOffDecisionControl requestId={item.request.id} role={role} />
                         </div>
-                      ) : isSuperAdmin && (item.status === "approved" || item.status === "declined") ? null
+                      ) : item.status === "cancelled" ? <span className="text-harbor-midnight/50">Cancelled</span>
+                        : isSuperAdmin && (item.status === "approved" || item.status === "declined") ? null
                         : <span className="text-harbor-midnight/50">Reviewed</span>}
                       {activeTab === "new" && pendingDecision ? <button type="button" onClick={() => onMarkReviewed(item.type, item.request.id)} className="mt-2 block text-xs font-medium text-harbor-ocean underline">Keep pending</button> : null}
                     </td>
@@ -1164,19 +1173,13 @@ type ProfileModerationItem =
   | { role: "admin"; profile: AdminProfile };
 
 function AdminModeration({ data }: { data: DashboardData }) {
-  const currentAdminProfile = data.adminProfiles.find(
-    (profile) => profile.user_id === data.currentUser.id
-  );
-  const canManageAdminScopes = currentAdminProfile?.is_super_admin === true;
+  if (!hasProfileReviewAccess(data)) return null;
+
   const pendingWorkers = data.workerProfiles.filter((profile) => profile.status === "pending");
-  const pendingSupervisors = canManageAdminScopes
-    ? data.supervisorProfiles.filter((profile) => profile.requested_program_names != null)
-    : [];
-  const adminProfilesForReview = canManageAdminScopes
-    ? data.adminProfiles.filter(
-        (profile) => profile.user_id !== data.currentUser.id && profile.requested_program_names != null
-      )
-    : [];
+  const pendingSupervisors = data.supervisorProfiles.filter((profile) => profile.requested_program_names != null);
+  const adminProfilesForReview = data.adminProfiles.filter(
+    (profile) => profile.user_id !== data.currentUser.id && profile.requested_program_names != null
+  );
   const pendingProfiles: ProfileModerationItem[] = [
     ...pendingWorkers.map((profile) => ({ role: "employee" as const, profile })),
     ...pendingSupervisors.map((profile) => ({ role: "supervisor" as const, profile })),
