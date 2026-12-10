@@ -126,6 +126,17 @@ a {
   width: 19%;
 }
 
+.request-queue-table th:nth-child(4),
+.request-queue-table td:nth-child(4) {
+  width: 20%;
+}
+
+.request-queue-table td:nth-child(4) {
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
 .request-queue-table th:nth-child(9),
 .request-queue-table td:nth-child(9) {
   width: 10%;
@@ -136,6 +147,11 @@ a {
 }
 
 @container (max-width: 1099px) {
+  .request-queue-table th:nth-child(4),
+  .request-queue-table td:nth-child(4) {
+    width: 24%;
+  }
+
   .request-queue-table th:nth-child(5),
   .request-queue-table td:nth-child(5),
   .request-queue-table th:nth-child(7),
@@ -145,6 +161,11 @@ a {
 }
 
 @container (max-width: 759px) {
+  .request-queue-table th:nth-child(4),
+  .request-queue-table td:nth-child(4) {
+    width: 28%;
+  }
+
   .request-queue-table th:nth-child(8),
   .request-queue-table td:nth-child(8) {
     width: 30%;
@@ -164,6 +185,11 @@ a {
 }
 
 @container (max-width: 559px) {
+  .request-queue-table th:nth-child(4),
+  .request-queue-table td:nth-child(4) {
+    width: 30%;
+  }
+
   .request-queue-table th:nth-child(8),
   .request-queue-table td:nth-child(8) {
     width: 35%;
