@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useActionState, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { AlertCircle, CheckCircle2, KeyRound } from "lucide-react";
@@ -126,8 +127,9 @@ export function StaffAccountSetupPanel() {
       <div className="panel mx-auto w-full max-w-2xl p-5 sm:p-6">
         <div className="flex gap-3 rounded-lg border border-harbor-sky/20 bg-harbor-mist px-3 py-3 text-sm text-harbor-midnight/70">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-harbor-ocean" aria-hidden="true" />
-          <p>Sign in with your Bright Harbor email to begin setup. If your email is not confirmed yet, we’ll send you a secure link. If an invitation link expired, ask an administrator for a new one.</p>
+          <p>Your sign-in session is missing. Sign in with your Bright Harbor email and password to continue account setup.</p>
         </div>
+        <Link href="/auth?mode=sign-in&next=/auth/setup" className="primary-button mt-5 w-full">Go to sign in</Link>
       </div>
     );
   }

@@ -191,6 +191,10 @@ export function AuthPanel({
             : "Check your Bright Harbor inbox for a secure sign-in link. Open it to continue setup. After you change your temporary password, you’ll receive a password-change notice and sign in again.");
           return;
         }
+        if (mode === "sign-in" && result.error.code === "invalid_credentials") {
+          setMessage("Email or password not recognized. If this is your first sign-in, use the temporary password from your administrator. If it still does not work, choose Forgot password.");
+          return;
+        }
         setMessage(result.error.message);
         return;
       }
