@@ -492,16 +492,18 @@ function AdminDashboardHome({
         </section>
       ) : null}
 
+      <div className="mt-5 min-w-0">
+        <AdminRequestsWorkspace
+          data={visibleData}
+          role={role}
+          viewedRequestKeys={viewedRequestKeys}
+          onMarkReviewed={markReviewed}
+          reviewError={reviewError}
+        />
+      </div>
+
       <section className="mt-5 grid min-w-0 gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
         <div className="min-w-0 space-y-4">
-          <AdminRequestsWorkspace
-            data={visibleData}
-            role={role}
-            viewedRequestKeys={viewedRequestKeys}
-            onMarkReviewed={markReviewed}
-            reviewError={reviewError}
-          />
-
           {codeRedSupervisor ? (
             <CalendarBoard
               title="Code Red/Code Blue Coverage"
