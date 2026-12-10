@@ -773,6 +773,17 @@ function AdminRequestsWorkspace({
   const [searchTerm, setSearchTerm] = useState("");
   const [notesRequest, setNotesRequest] = useState<AdminRequestItem | null>(null);
   const [notesByRequest, setNotesByRequest] = useState<Record<string, string>>({});
+  const [denialNoteRequestKey, setDenialNoteRequestKey] = useState<string | null>(null);
+  const closeNotes = () => {
+    setNotesRequest(null);
+    setDenialNoteRequestKey(null);
+  };
+  const openDenialNote = (item: AdminRequestItem) => {
+    const key = requestViewKey(item.type, item.request.id);
+    setNotesByRequest((current) => current[key] === undefined ? { ...current, [key]: "" } : current);
+    setDenialNoteRequestKey(key);
+    setNotesRequest(item);
+  };
   const roleLabel = ROLE_LABELS[role];
   const isSuperAdmin = hasSuperAdminAccess(data);
   const reviewerById = new Map(data.users.map((user) => [user.id, user.full_name]));
@@ -987,7 +998,7 @@ function AdminRequestsWorkspace({
                         </span>
                       ) : null}
                       {pendingDecision && canReview(item) ? (
-                        <RequestDecisionControls item={item} role={role} reviewComment={notesByRequest[key] ?? ""} />
+                        <RequestDecisionControls item={item} role={role} reviewComment={notesByRequest[key] ?? ""} denialComment={notesByRequest[key] ?? ""} onRequireDenialNote={() => openDenialNote(item)} />
                       ) : pendingDecision ? <span className="text-harbor-midnight/50">Assigned reviewer only</span>
                       : canReviseDecision && item.type === "time-off" ? (
                         <div className="flex items-center gap-2">
@@ -995,6 +1006,8 @@ function AdminRequestsWorkspace({
                             item={item}
                             role={role}
                             reviewComment={notesByRequest[key] ?? item.request.review_comment ?? ""}
+                            denialComment={notesByRequest[key] ?? ""}
+                            onRequireDenialNote={() => openDenialNote(item)}
                           />
                           <ResendTimeOffDecisionControl requestId={item.request.id} role={role} />
                         </div>
@@ -1004,7 +1017,7 @@ function AdminRequestsWorkspace({
                       {activeTab === "new" && pendingDecision ? <button type="button" onClick={() => onMarkReviewed(item.type, item.request.id)} className="mt-2 block text-xs font-medium text-harbor-ocean underline">Keep pending</button> : null}
                     </td>
                     <td data-label="Details">
-                      <button type="button" onClick={() => setNotesRequest(item)} className="rounded-lg border border-harbor-ocean/20 px-3 py-1.5 font-medium text-harbor-ocean hover:bg-harbor-mist" aria-label={`Open request details and notes for ${item.type === "shift" ? item.request.requestor_name : item.request.employee_name}`}>
+                      <button type="button" onClick={() => { setDenialNoteRequestKey(null); setNotesRequest(item); }} className="rounded-lg border border-harbor-ocean/20 px-3 py-1.5 font-medium text-harbor-ocean hover:bg-harbor-mist" aria-label={`Open request details and notes for ${item.type === "shift" ? item.request.requestor_name : item.request.employee_name}`}>
                         Details{(notesByRequest[key] || item.request.review_comment) ? " •" : ""}
                       </button>
                     </td>
@@ -1020,11 +1033,11 @@ function AdminRequestsWorkspace({
         </p>
       ) : null}
       {notesRequest ? (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setNotesRequest(null); }}>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/60 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) closeNotes(); }}>
           <div role="dialog" aria-modal="true" aria-labelledby="request-notes-title" className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
             <div className="flex items-start justify-between gap-3">
               <div><p className="label">Request details</p><h3 id="request-notes-title" className="mt-1 text-xl font-semibold text-harbor-midnight">{notesRequest.type === "shift" ? notesRequest.request.requestor_name : notesRequest.request.employee_name}</h3></div>
-              <button type="button" onClick={() => setNotesRequest(null)} aria-label="Close notes" className="rounded-lg p-2 text-harbor-midnight/60 hover:bg-harbor-mist"><X className="h-5 w-5" /></button>
+              <button type="button" onClick={closeNotes} aria-label="Close notes" className="rounded-lg p-2 text-harbor-midnight/60 hover:bg-harbor-mist"><X className="h-5 w-5" /></button>
             </div>
             <dl className="mt-5 grid grid-cols-2 gap-x-4 gap-y-2 text-sm">
               <div><dt className="font-semibold">Request</dt><dd>{notesRequest.type === "shift" ? "Shift coverage" : getTimeOffTypeLabel(notesRequest.request.leave_type)}</dd></div>
@@ -1042,12 +1055,15 @@ function AdminRequestsWorkspace({
             {(notesRequest.status === "pending_supervisor_approval" ||
               (notesRequest.type === "time-off" && (notesRequest.status === "approved" || notesRequest.status === "declined"))) &&
               canReview(notesRequest) ? (
-              <label className="mt-5 block text-sm font-medium text-harbor-midnight">
-                Comment for employee
-                <textarea className="field mt-2 min-h-32" value={notesByRequest[requestViewKey(notesRequest.type, notesRequest.request.id)] ?? notesRequest.request.review_comment ?? ""} onChange={(event) => setNotesByRequest((current) => ({ ...current, [requestViewKey(notesRequest.type, notesRequest.request.id)]: event.target.value }))} placeholder="Add the comment that will appear in the decision email." />
-              </label>
+              <div className="mt-5">
+                <label className="block text-sm font-medium text-harbor-midnight">
+                  {denialNoteRequestKey === requestViewKey(notesRequest.type, notesRequest.request.id) ? "Reason for denial (required)" : "Comment for employee"}
+                  <textarea autoFocus={denialNoteRequestKey === requestViewKey(notesRequest.type, notesRequest.request.id)} className="field mt-2 min-h-32" value={notesByRequest[requestViewKey(notesRequest.type, notesRequest.request.id)] ?? notesRequest.request.review_comment ?? ""} onChange={(event) => setNotesByRequest((current) => ({ ...current, [requestViewKey(notesRequest.type, notesRequest.request.id)]: event.target.value }))} placeholder={denialNoteRequestKey === requestViewKey(notesRequest.type, notesRequest.request.id) ? "Explain why this time off request is denied. The employee will receive this note." : "Add the comment that will appear in the decision email."} />
+                </label>
+                {denialNoteRequestKey === requestViewKey(notesRequest.type, notesRequest.request.id) ? <p className="mt-2 text-xs text-harbor-midnight/65">Use this note, then select Deny. The employee will receive your explanation with the decision.</p> : null}
+              </div>
             ) : <div className="mt-5 text-sm text-harbor-midnight"><p className="font-semibold">Decision comment</p><p className="mt-2 whitespace-pre-wrap">{notesRequest.request.review_comment || "No comment was added."}</p></div>}
-            <div className="mt-5 flex justify-end"><button type="button" onClick={() => setNotesRequest(null)} className="primary-button">Done</button></div>
+            <div className="mt-5 flex justify-end"><button type="button" onClick={closeNotes} disabled={denialNoteRequestKey === requestViewKey(notesRequest.type, notesRequest.request.id) && !notesByRequest[denialNoteRequestKey]?.trim()} className="primary-button">{denialNoteRequestKey ? "Use note" : "Done"}</button></div>
           </div>
         </div>
       ) : null}
@@ -1097,11 +1113,15 @@ function RequestQueueStatus({ status }: { status: ShiftRequest["status"] }) {
 function RequestDecisionControls({
   item,
   role,
-  reviewComment
+  reviewComment,
+  denialComment,
+  onRequireDenialNote
 }: {
   item: AdminRequestItem;
   role: AppRole;
   reviewComment: string;
+  denialComment: string;
+  onRequireDenialNote: () => void;
 }) {
   const action = item.type === "shift" ? updateRequestStatusAction : updateTimeOffRequestStatusAction;
   const [approveState, approveAction] = useActionState(action, { ok: false, message: "" });
@@ -1117,12 +1137,17 @@ function RequestDecisionControls({
           <input type="hidden" name="review_comment" value={reviewComment} />
           <SubmitButton disabled={item.status === "approved"} className="!bg-green-700 !px-2.5 !py-1.5 !text-xs hover:!bg-green-800">Approve</SubmitButton>
         </form>
-        <form action={denyAction}>
+        <form action={denyAction} onSubmit={(event) => {
+          if (item.type === "time-off" && !denialComment.trim()) {
+            event.preventDefault();
+            onRequireDenialNote();
+          }
+        }}>
           <input type="hidden" name="request_id" value={item.request.id} />
           {item.type === "shift" ? <input type="hidden" name="shift_id" value={item.request.shift_id} /> : null}
           <input type="hidden" name="role" value={role} />
           <input type="hidden" name="status" value="declined" />
-          <input type="hidden" name="review_comment" value={reviewComment} />
+          <input type="hidden" name="review_comment" value={item.type === "time-off" ? denialComment : reviewComment} />
           <SubmitButton disabled={item.status === "declined"} className="!bg-red-700 !px-2.5 !py-1.5 !text-xs hover:!bg-red-800">Deny</SubmitButton>
         </form>
       </div>

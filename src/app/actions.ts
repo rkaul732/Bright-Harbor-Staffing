@@ -2580,6 +2580,10 @@ export async function updateTimeOffRequestStatusAction(
     return { ok: false, message: "Choose a valid review action." };
   }
 
+  if (status === "declined" && !reviewComment) {
+    return { ok: false, message: "Add a note explaining the denial before submitting it." };
+  }
+
   if (!requestId) {
     return { ok: false, message: "Missing time off request details." };
   }

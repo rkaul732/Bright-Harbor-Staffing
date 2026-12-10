@@ -384,16 +384,20 @@ export function TimeOffApprovalControls({
     initialState
   );
   const [reviewComment, setReviewComment] = useState("");
+  const declineFormId = `time-off-decline-${request.id}`;
 
   return (
     <div className="space-y-2">
       <label className="block">
-        <span className="label">Comment for employee</span>
+        <span className="label">Comment for employee · required for denial</span>
         <textarea
+          form={declineFormId}
+          name="review_comment"
+          required
           value={reviewComment}
           onChange={(event) => setReviewComment(event.target.value)}
           className="field mt-1.5 min-h-20"
-          placeholder="Optional note shown to the employee after review."
+          placeholder="Explain a denial to the employee. Notes on approvals are optional."
         />
       </label>
       <div className="grid grid-cols-2 gap-2">
@@ -407,11 +411,10 @@ export function TimeOffApprovalControls({
             Approve
           </SubmitButton>
         </form>
-        <form action={declineAction}>
+        <form id={declineFormId} action={declineAction}>
           <input type="hidden" name="request_id" value={request.id} />
           <input type="hidden" name="status" value="declined" />
           <input type="hidden" name="role" value={role} />
-          <input type="hidden" name="review_comment" value={reviewComment} />
           <SubmitButton variant="secondary" className="w-full">
             <X className="h-4 w-4" aria-hidden="true" />
             Decline
