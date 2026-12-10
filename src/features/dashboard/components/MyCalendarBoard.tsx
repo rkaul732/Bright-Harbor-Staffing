@@ -7,7 +7,8 @@ import {
   ChevronDown,
   ChevronRight,
   ListFilter,
-  Send
+  Send,
+  X
 } from "lucide-react";
 import { PROGRAMS, getProgramLabel, getRelatedProgramNames } from "@/shared/lib/constants";
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
@@ -105,6 +106,7 @@ export function MyCalendarBoard({
   const [showOpenShifts, setShowOpenShifts] = useState(false);
   const [timeOffView, setTimeOffView] = useState<"team" | "supervisors">("team");
   const [selectedEvent, setSelectedEvent] = useState<MyCalendarEvent | null>(null);
+  const [expandedDate, setExpandedDate] = useState<string | null>(null);
 
   const visibleProgramNames = programNames.length ? programNames : PROGRAMS;
   const teamPrograms = new Set(teamProgramNames.flatMap(getRelatedProgramNames));
@@ -334,7 +336,7 @@ export function MyCalendarBoard({
                     {dateEvents.length > 2 ? (
                       <button
                         type="button"
-                        onClick={() => { setSelectedDate(day.iso); setMode("day"); }}
+                        onClick={() => setExpandedDate(day.iso)}
                         aria-label={`View all ${dateEvents.length} calendar items for ${formatLongDate(day.iso)}`}
                         className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-harbor-ocean hover:underline"
                       >
@@ -443,6 +445,29 @@ export function MyCalendarBoard({
             </dl>
             <button type="button" className="primary-button mt-5 w-full" onClick={() => setSelectedEvent(null)}>Close</button>
           </div>
+        </div>
+      ) : null}
+      {expandedDate ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/55 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setExpandedDate(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="my-calendar-day-title" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="label">Calendar items</p>
+                <h3 id="my-calendar-day-title" className="mt-1 text-xl font-semibold text-harbor-midnight">{formatLongDate(expandedDate)}</h3>
+              </div>
+              <button type="button" onClick={() => setExpandedDate(null)} className="ghost-button p-2" aria-label="Close calendar items"><X className="h-4 w-4" aria-hidden="true" /></button>
+            </div>
+            <ul className="mt-4 space-y-2">
+              {getEventsForDate(expandedDate).map((event) => (
+                <li key={event.id}>
+                  <button type="button" onClick={() => { setExpandedDate(null); setSelectedEvent(event); }} className="w-full rounded-lg border border-harbor-ocean/15 px-3 py-2 text-left text-sm hover:bg-harbor-mist">
+                    <span className="block font-medium text-harbor-midnight">{event.title}</span>
+                    <span className="block text-xs text-harbor-midnight/60">{getProgramLabel(event.program_name)} · {getKindLabel(event.kind)}{getEventTime(event) ? ` · ${getEventTime(event)}` : ""}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       ) : null}
     </section>

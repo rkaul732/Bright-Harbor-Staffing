@@ -127,6 +127,7 @@ export function CalendarBoard({
   const [programSearch, setProgramSearch] = useState("");
   const [showProgramPicker, setShowProgramPicker] = useState(false);
   const [selectedTimeOff, setSelectedTimeOff] = useState<CalendarTimeOffEntry | null>(null);
+  const [expandedTimeOffDate, setExpandedTimeOffDate] = useState<string | null>(null);
 
   const filteredShifts = useMemo(() => {
     if (timeOffView === "team" || !showTimeOffView) {
@@ -431,7 +432,7 @@ export function CalendarBoard({
                   {visibleTimeOff.length < dateTimeOff.length ? (
                     <button
                       type="button"
-                      onClick={() => viewCalendarDate(day.iso)}
+                      onClick={() => setExpandedTimeOffDate(day.iso)}
                       aria-label={`View all ${dateTimeOff.length} time off entries for ${formatLongDate(day.iso)}`}
                       className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-green-800 hover:underline"
                     >
@@ -490,7 +491,7 @@ export function CalendarBoard({
                   {visibleRequests.length < requests.length ? (
                     <button
                       type="button"
-                      onClick={() => viewCalendarDate(day.iso)}
+                      onClick={() => setExpandedTimeOffDate(day.iso)}
                       aria-label={`View all ${requests.length} time off entries for ${formatLongDate(day.iso)}`}
                       className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-harbor-ocean hover:underline"
                     >
@@ -623,6 +624,29 @@ export function CalendarBoard({
             </dl>
             <button type="button" className="primary-button mt-5 w-full" onClick={() => setSelectedTimeOff(null)}>Close</button>
           </div>
+        </div>
+      ) : null}
+      {expandedTimeOffDate ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/55 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setExpandedTimeOffDate(null); }}>
+          <section role="dialog" aria-modal="true" aria-labelledby="calendar-day-time-off-title" className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-xl bg-white p-5 shadow-xl">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="label">Time off</p>
+                <h3 id="calendar-day-time-off-title" className="mt-1 text-xl font-semibold text-harbor-midnight">{formatLongDate(expandedTimeOffDate)}</h3>
+              </div>
+              <button type="button" onClick={() => setExpandedTimeOffDate(null)} className="ghost-button p-2" aria-label="Close time off list"><X className="h-4 w-4" aria-hidden="true" /></button>
+            </div>
+            <ul className="mt-4 space-y-2">
+              {(timeOffByDate.get(expandedTimeOffDate) ?? []).map((request) => (
+                <li key={request.id}>
+                  <button type="button" onClick={() => { setExpandedTimeOffDate(null); setSelectedTimeOff(request); }} className="flex w-full items-center justify-between gap-3 rounded-lg border border-harbor-ocean/15 px-3 py-2 text-left text-sm hover:bg-harbor-mist">
+                    <span className="min-w-0 font-medium text-harbor-midnight">{request.employee_name}</span>
+                    <span className="shrink-0 text-xs text-harbor-midnight/60">{getProgramLabel(request.program_name)}</span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
         </div>
       ) : null}
       {showProgramPicker ? (
