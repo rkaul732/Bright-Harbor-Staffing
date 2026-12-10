@@ -937,16 +937,16 @@ function AdminRequestsWorkspace({
       {reviewError ? <p className="mt-4 text-sm text-red-700" role="alert">{reviewError}</p> : null}
 
       {searchedRequests.length > 0 ? (
-        <div className="mt-4 overflow-x-auto rounded-xl border border-harbor-ocean/15 bg-white">
-          <table className="w-full min-w-[1150px] border-collapse text-left text-sm">
+        <div className="request-queue-layout mt-4 rounded-xl border border-harbor-ocean/15 bg-white">
+          <table className="request-queue-table w-full table-fixed border-collapse text-left text-sm">
             <thead className="bg-harbor-mist text-xs font-semibold uppercase tracking-wide text-harbor-ocean">
               <tr>
                 {[
                   "Employee", "Request", "Program", "Date / shift", "Submitted", "Status", "Decision time", isSuperAdmin ? "Decision By" : "Decision", "Notes"
-                ].map((heading) => <th key={heading} scope="col" className="px-4 py-3">{heading}</th>)}
+                ].map((heading) => <th key={heading} scope="col" className="px-3 py-3">{heading}</th>)}
               </tr>
             </thead>
-            <tbody className="divide-y divide-harbor-ocean/10">
+            <tbody>
               {searchedRequests.map((item) => {
                 const shift = item.type === "shift" ? shiftById.get(item.request.shift_id) : undefined;
                 const key = requestViewKey(item.type, item.request.id);
@@ -955,28 +955,28 @@ function AdminRequestsWorkspace({
                   (item.status === "approved" || item.status === "declined") && canReview(item);
                 return (
                   <tr key={key} className="align-top hover:bg-harbor-mist/40">
-                    <td className="px-4 py-4 font-medium text-harbor-midnight">
+                    <td data-label="Employee" className="px-3 py-4 font-medium text-harbor-midnight">
                       <span className="inline-flex items-center gap-2">
                         {item.type === "shift" ? item.request.requestor_name : item.request.employee_name}
                         {role === "admin" && item.type === "time-off" && item.request.date_conflict ? <span title="Date Conflict" aria-label="Date Conflict" className="inline-flex rounded-md bg-orange-100 p-1 text-orange-700"><Flag className="h-4 w-4" aria-hidden="true" /></span> : null}
                         {role === "admin" && item.type === "time-off" && item.request.blackout_conflict ? <span title="Blackout Date" aria-label="Blackout Date" className="inline-flex rounded-md bg-red-100 p-1 text-red-700"><CalendarX className="h-4 w-4" aria-hidden="true" /></span> : null}
                       </span>
                     </td>
-                    <td className="px-4 py-4 text-harbor-midnight/80">{item.type === "shift" ? "Shift coverage" : getTimeOffTypeLabel(item.request.leave_type)}</td>
-                    <td className="px-4 py-4 text-harbor-midnight/80">{getProgramLabel(item.type === "shift" ? shift?.program_name ?? "" : item.request.program_name)}</td>
-                    <td className="px-4 py-4 text-harbor-midnight/80">
+                    <td data-label="Request" className="px-3 py-4 text-harbor-midnight/80">{item.type === "shift" ? "Shift coverage" : getTimeOffTypeLabel(item.request.leave_type)}</td>
+                    <td data-label="Program" className="px-3 py-4 text-harbor-midnight/80">{getProgramLabel(item.type === "shift" ? shift?.program_name ?? "" : item.request.program_name)}</td>
+                    <td data-label="Date / shift" className="px-3 py-4 text-harbor-midnight/80">
                       {item.type === "shift" ? (
                         <><span className="font-medium">{shift?.title ?? "Shift"}</span><br />{shift ? formatLongDate(shift.shift_date) : "Date unavailable"}</>
                       ) : formatTimeOffSchedule(item.request)}
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-harbor-midnight/70"><time dateTime={item.created_at}>{formatEasternTimestamp(item.created_at)}</time></td>
-                    <td className="px-4 py-4"><RequestQueueStatus status={item.status} /></td>
-                    <td className="whitespace-nowrap px-4 py-4 text-harbor-midnight/70">
+                    <td data-label="Submitted" className="px-3 py-4 text-harbor-midnight/70"><time dateTime={item.created_at}>{formatEasternTimestamp(item.created_at)}</time></td>
+                    <td data-label="Status" className="px-3 py-4"><RequestQueueStatus status={item.status} /></td>
+                    <td data-label="Decision time" className="px-3 py-4 text-harbor-midnight/70">
                       {item.request.reviewed_at ? (
                         <time dateTime={item.request.reviewed_at}>{formatEasternTimestamp(item.request.reviewed_at)}</time>
                       ) : item.status === "approved" || item.status === "declined" ? "Not recorded" : "—"}
                     </td>
-                    <td className="px-4 py-4">
+                    <td data-label={isSuperAdmin ? "Decision By" : "Decision"} className="px-3 py-4">
                       {isSuperAdmin && (item.status === "approved" || item.status === "declined") ? (
                         <span className="mb-2 block font-medium text-harbor-midnight">
                           {item.request.reviewed_by
@@ -1001,7 +1001,7 @@ function AdminRequestsWorkspace({
                         : <span className="text-harbor-midnight/50">Reviewed</span>}
                       {activeTab === "new" && pendingDecision ? <button type="button" onClick={() => onMarkReviewed(item.type, item.request.id)} className="mt-2 block text-xs font-medium text-harbor-ocean underline">Keep pending</button> : null}
                     </td>
-                    <td className="px-4 py-4">
+                    <td data-label="Notes" className="px-3 py-4">
                       <button type="button" onClick={() => setNotesRequest(item)} className="rounded-lg border border-harbor-ocean/20 px-3 py-1.5 font-medium text-harbor-ocean hover:bg-harbor-mist" aria-label={`Open notes for ${item.type === "shift" ? item.request.requestor_name : item.request.employee_name}`}>
                         Notes{(notesByRequest[key] || item.request.review_comment) ? " •" : ""}
                       </button>
@@ -1096,7 +1096,7 @@ function RequestDecisionControls({
   const [approveState, approveAction] = useActionState(action, { ok: false, message: "" });
   const [denyState, denyAction] = useActionState(action, { ok: false, message: "" });
   return (
-    <div className="min-w-36">
+    <div className="min-w-0">
       {item.status !== "pending_supervisor_approval" ? (
         <p className="mb-2 text-xs font-semibold text-harbor-ocean">Change decision</p>
       ) : null}
@@ -1126,7 +1126,7 @@ function RequestDecisionControls({
 function ResendTimeOffDecisionControl({ requestId, role }: { requestId: string; role: AppRole }) {
   const [state, action] = useActionState(resendTimeOffDecisionEmailAction, { ok: false, message: "" });
   return (
-    <div className="min-w-36">
+    <div className="min-w-0">
       <form action={action}>
         <input type="hidden" name="request_id" value={requestId} />
         <input type="hidden" name="role" value={role} />

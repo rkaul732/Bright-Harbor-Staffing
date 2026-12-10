@@ -100,3 +100,68 @@ a {
     @apply inline-flex items-center rounded-full border border-harbor-ocean/10 bg-harbor-mist px-3 py-1 text-xs font-semibold text-harbor-ocean;
   }
 }
+
+.request-queue-layout {
+  container-type: inline-size;
+}
+
+.request-queue-table th,
+.request-queue-table td {
+  overflow-wrap: anywhere;
+}
+
+.request-queue-table tbody tr {
+  border-top: 1px solid rgb(52 105 144 / 0.1);
+}
+
+@container (max-width: 1099px) {
+  .request-queue-table,
+  .request-queue-table tbody {
+    display: block;
+  }
+
+  .request-queue-table thead {
+    display: none;
+  }
+
+  .request-queue-table tbody {
+    padding: 12px;
+  }
+
+  .request-queue-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 12px;
+    padding: 16px;
+    border: 1px solid rgb(52 105 144 / 0.15);
+    border-radius: 12px;
+  }
+
+  .request-queue-table tbody tr:last-child {
+    margin-bottom: 0;
+  }
+
+  .request-queue-table td {
+    display: block;
+    min-width: 0;
+    padding: 0;
+  }
+
+  .request-queue-table td::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--ocean);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+}
+
+@container (max-width: 599px) {
+  .request-queue-table tbody tr {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
