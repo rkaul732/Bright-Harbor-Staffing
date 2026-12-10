@@ -332,10 +332,15 @@ export function MyCalendarBoard({
                       </span>
                     ) : null}
                     {dateEvents.length > 2 ? (
-                      <span className="flex items-center gap-1 text-[11px] font-medium text-harbor-ocean">
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedDate(day.iso); setMode("day"); }}
+                        aria-label={`View all ${dateEvents.length} calendar items for ${formatLongDate(day.iso)}`}
+                        className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-harbor-ocean hover:underline"
+                      >
                         <ChevronDown className="h-3 w-3" aria-hidden="true" />
                         {dateEvents.length - 2} more
-                      </span>
+                      </button>
                     ) : null}
                   </div>
                 </div>

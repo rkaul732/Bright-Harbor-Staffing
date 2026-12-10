@@ -212,6 +212,11 @@ export function CalendarBoard({
     }
   }
 
+  function viewCalendarDate(iso: string) {
+    setSelectedDate(iso);
+    setMode("day");
+  }
+
   function renderCalendarChrome() {
     return (
       <div className={cn("border-b border-harbor-ocean/10 bg-white", compact ? "px-3 py-3" : "px-4 py-4 sm:px-5")}>
@@ -413,16 +418,26 @@ export function CalendarBoard({
                     </button>
                   ))}
                   {dateShifts.length < allDateShifts.length ? (
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-harbor-ocean">
+                    <button
+                      type="button"
+                      onClick={() => viewCalendarDate(day.iso)}
+                      aria-label={`View all ${allDateShifts.length} shifts for ${formatLongDate(day.iso)}`}
+                      className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-harbor-ocean hover:underline"
+                    >
                       <ChevronDown className="h-3 w-3" aria-hidden="true" />
                       {allDateShifts.length - dateShifts.length} more
-                    </span>
+                    </button>
                   ) : null}
                   {visibleTimeOff.length < dateTimeOff.length ? (
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-green-800">
+                    <button
+                      type="button"
+                      onClick={() => viewCalendarDate(day.iso)}
+                      aria-label={`View all ${dateTimeOff.length} time off entries for ${formatLongDate(day.iso)}`}
+                      className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-green-800 hover:underline"
+                    >
                       <ChevronDown className="h-3 w-3" aria-hidden="true" />
                       {dateTimeOff.length - visibleTimeOff.length} more off
-                    </span>
+                    </button>
                   ) : null}
                 </div>
               </div>
@@ -473,10 +488,15 @@ export function CalendarBoard({
                     </button>
                   ))}
                   {visibleRequests.length < requests.length ? (
-                    <span className="flex items-center gap-1 text-[11px] font-medium text-harbor-ocean">
+                    <button
+                      type="button"
+                      onClick={() => viewCalendarDate(day.iso)}
+                      aria-label={`View all ${requests.length} time off entries for ${formatLongDate(day.iso)}`}
+                      className="pointer-events-auto flex items-center gap-1 text-left text-[11px] font-medium text-harbor-ocean hover:underline"
+                    >
                       <ChevronDown className="h-3 w-3" aria-hidden="true" />
                       {requests.length - visibleRequests.length} more
-                    </span>
+                    </button>
                   ) : null}
                 </div>
               </div>
