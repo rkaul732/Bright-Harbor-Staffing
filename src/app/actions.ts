@@ -22,6 +22,7 @@ import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/l
 import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } from "@/shared/lib/password";
 import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
 import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { DUPLICATE_TIME_OFF_MESSAGE, findOverlappingActiveTimeOffRequest, timeOffRequestSelectionKey } from "@/shared/lib/time-off-overlap";
 import { isHelenRebeccaOceanReviewException } from "@/shared/lib/ocean-review-exception.server";
 import { isStaffProfileReviewer, STAFF_PROFILE_REVIEWER_EMAILS } from "@/shared/lib/profile-review";
 import { datesInRange, hasTeamTimeOffCoordination, teamTimeOffSelectionKey } from "@/shared/lib/team-time-off";
@@ -54,6 +55,7 @@ type ActionState = {
   conflictDates?: string[];
   blackoutDates?: string[];
   conflictKey?: string;
+  duplicateKey?: string;
 };
 
 const locationSchema = z.enum(LOCATIONS as [LocationName, ...LocationName[]]);
@@ -2337,6 +2339,28 @@ export async function submitTimeOffRequestAction(
     return { ok: true, message: "Demo mode: time off request submitted." };
   }
 
+  const requestedWindow = {
+    start_date: parsed.data.start_date,
+    end_date: parsed.data.end_date,
+    start_time: startTime,
+    end_time: endTime
+  };
+  const duplicateKey = timeOffRequestSelectionKey(programName, requestedWindow);
+  const supabase = await createSupabaseServerClient();
+  const { data: existingRequests, error: existingRequestsError } = await supabase
+    .from("time_off_requests")
+    .select("id,start_date,end_date,start_time,end_time,status")
+    .eq("user_id", user.id)
+    .in("status", ["pending_supervisor_approval", "approved"])
+    .lte("start_date", parsed.data.end_date)
+    .gte("end_date", parsed.data.start_date);
+  if (existingRequestsError) {
+    return { ok: false, message: "Your existing time off requests could not be checked. Please try again shortly." };
+  }
+  if (findOverlappingActiveTimeOffRequest(existingRequests ?? [], requestedWindow)) {
+    return { ok: false, message: DUPLICATE_TIME_OFF_MESSAGE, duplicateKey };
+  }
+
   let conflictDates: string[] = [];
   let blackoutDates: string[] = [];
   if (hasTeamTimeOffCoordination(parsed.data.program_name)) {
@@ -2362,7 +2386,6 @@ export async function submitTimeOffRequestAction(
     }
   }
 
-  const supabase = await createSupabaseServerClient();
   if (parsed.data.program_name === "Ocean Academy") {
     const { data: blackoutRows, error: blackoutError } = await supabase.from("ocean_academy_blackouts")
       .select("start_date,end_date")
@@ -2404,6 +2427,9 @@ export async function submitTimeOffRequestAction(
   }).select("id,created_at,special_approval_requested").single();
 
   if (error) {
+    if (error.message.includes("time_off_request_overlap")) {
+      return { ok: false, message: DUPLICATE_TIME_OFF_MESSAGE, duplicateKey };
+    }
     return { ok: false, message: error.message };
   }
 

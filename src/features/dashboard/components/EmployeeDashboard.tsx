@@ -336,6 +336,7 @@ export function EmployeeDashboard({
           programNames={approvedTimeOffProgramNames}
           initialStartDate={timeOffStartDate}
           initialProgramName={timeOffProgramName}
+          existingRequests={data.timeOffRequests.filter((request) => request.user_id === data.currentUser.id)}
           teamTimeOffDates={teamTimeOffDates}
           blackouts={data.oceanAcademyBlackouts}
           teamAvailabilityAvailable={teamAvailabilityAvailable}

@@ -11,7 +11,8 @@ import {
 } from "@/app/actions";
 import { getProgramLabel } from "@/shared/lib/constants";
 import { formatShortDate } from "@/shared/lib/dates";
-import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { formatTimeOffSchedule, getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { DUPLICATE_TIME_OFF_MESSAGE, findOverlappingActiveTimeOffRequest, timeOffRequestSelectionKey } from "@/shared/lib/time-off-overlap";
 import { datesInRange, hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSelectionKey, type TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
 import { ActionFeedback } from "@/shared/components/ActionFeedback";
@@ -62,6 +63,7 @@ export function TimeOffRequestForm({
   programNames,
   initialStartDate = "",
   initialProgramName,
+  existingRequests = [],
   teamTimeOffDates = [],
   blackouts = [],
   teamAvailabilityAvailable = true
@@ -69,6 +71,7 @@ export function TimeOffRequestForm({
   programNames: ProgramName[];
   initialStartDate?: string;
   initialProgramName?: ProgramName;
+  existingRequests?: TimeOffRequest[];
   teamTimeOffDates?: TeamTimeOffDate[];
   blackouts?: OceanAcademyBlackout[];
   teamAvailabilityAvailable?: boolean;
@@ -84,10 +87,23 @@ export function TimeOffRequestForm({
   );
   const [leaveType, setLeaveType] = useState<TimeOffType>(programName === "Ocean Academy" ? "personal" : "vacation");
   const [timeMode, setTimeMode] = useState<"full_day" | "specific_hours">("full_day");
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
   const [startDate, setStartDate] = useState(initialStartDate);
   const [multipleDays, setMultipleDays] = useState(false);
   const [endDate, setEndDate] = useState("");
   const selectedEndDate = multipleDays ? endDate : startDate;
+  const requestedWindow = {
+    start_date: startDate,
+    end_date: selectedEndDate,
+    start_time: timeMode === "specific_hours" ? startTime : null,
+    end_time: timeMode === "specific_hours" ? endTime : null
+  };
+  const duplicateSelectionKey = timeOffRequestSelectionKey(programName, requestedWindow);
+  const existingConflict = startDate && selectedEndDate &&
+    (timeMode === "full_day" || (startTime && endTime))
+    ? findOverlappingActiveTimeOffRequest(existingRequests, requestedWindow)
+    : null;
   const [spokeWithSupervisor, setSpokeWithSupervisor] = useState(false);
   const [dateConflictConfirmed, setDateConflictConfirmed] = useState(false);
   const [blackoutConfirmed, setBlackoutConfirmed] = useState(false);
@@ -111,7 +127,8 @@ export function TimeOffRequestForm({
   const specialApprovalConfirmed = (!conflictDates.length || dateConflictConfirmed) &&
     (!blackoutConflictDates.length || blackoutConfirmed);
   const needsTeamCheck = hasTeamTimeOffCoordination(programName);
-  const visibleState = state.conflictKey && state.conflictKey !== selectionKey ? initialState : state;
+  const visibleState = (state.conflictKey && state.conflictKey !== selectionKey) ||
+    (state.duplicateKey && state.duplicateKey !== duplicateSelectionKey) ? initialState : state;
   const lateConflictOpen = !state.ok && state.conflictKey === selectionKey && hasOceanConflict &&
     dismissedConflictKey !== selectionKey;
   const conflictModalOpen = !(state.ok && state.conflictKey === selectionKey) &&
@@ -125,6 +142,10 @@ export function TimeOffRequestForm({
 
   return (
     <form action={formAction} className="space-y-4" onSubmit={(event) => {
+      if (existingConflict) {
+        event.preventDefault();
+        return;
+      }
       if (hasOceanConflict && !specialApprovalConfirmed) {
         event.preventDefault();
         setShowConflictModal(true);
@@ -231,8 +252,8 @@ export function TimeOffRequestForm({
         ) : <input type="hidden" name="end_date" value={startDate} />}
       </div>
       {timeMode === "specific_hours" ? <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block"><span className="label">From</span><input name="start_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} className="field mt-1.5" required /></label>
-        <label className="block"><span className="label">Until</span><input name="end_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} className="field mt-1.5" required /></label>
+        <label className="block"><span className="label">From</span><input name="start_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} value={startTime} onChange={(event) => setStartTime(event.target.value)} className="field mt-1.5" required /></label>
+        <label className="block"><span className="label">Until</span><input name="end_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} value={endTime} onChange={(event) => setEndTime(event.target.value)} className="field mt-1.5" required /></label>
         <p className="text-xs text-harbor-midnight/60 sm:col-span-2">Choose times in {TIME_OFF_STEP_MINUTES}-minute steps, with at least {MIN_TIME_OFF_MINUTES} minutes on a single day. For example, 9:15–9:45 AM.</p>
       </div> : null}
       {timeMode === "full_day" ? <label className="flex w-fit items-center gap-2 text-sm font-medium text-harbor-midnight">
@@ -252,6 +273,12 @@ export function TimeOffRequestForm({
         />
         Multiple days
       </label> : null}
+      {existingConflict ? (
+        <div role="alert" className="rounded-lg border border-orange-300 bg-orange-50 p-3 text-sm text-orange-950">
+          <p className="font-semibold">{DUPLICATE_TIME_OFF_MESSAGE}</p>
+          <p className="mt-1">Existing {existingConflict.status === "approved" ? "approved" : "pending"} request: {formatTimeOffSchedule(existingConflict)}.</p>
+        </div>
+      ) : null}
       {needsTeamCheck && !teamAvailabilityAvailable ? (
         <p role="status" className="rounded-lg border border-orange-200 bg-orange-50 p-3 text-sm text-orange-900">
           Team availability could not load. Your dates will be checked again when you submit.
@@ -285,7 +312,7 @@ export function TimeOffRequestForm({
           placeholder="Add any details your reviewer should know."
         />
       </label>
-      <SubmitButton>
+      <SubmitButton disabled={Boolean(existingConflict)}>
         <CalendarPlus className="h-4 w-4" aria-hidden="true" />
         Submit time off request
       </SubmitButton>
@@ -308,7 +335,7 @@ export function TimeOffRequestForm({
             </label> : null}
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => { setShowConflictModal(false); setDismissedConflictKey(selectionKey); }} className="word-button">Choose other dates</button>
-              <button type="submit" disabled={!specialApprovalConfirmed} className="primary-button disabled:opacity-50">Submit for special approval</button>
+              <button type="submit" disabled={!specialApprovalConfirmed || Boolean(existingConflict)} className="primary-button disabled:opacity-50">Submit for special approval</button>
             </div>
           </div>
         </div>

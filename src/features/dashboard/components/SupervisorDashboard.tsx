@@ -642,6 +642,7 @@ function AdminDashboardHome({
                   programNames={ownRequestPrograms}
                   initialStartDate={timeOffStartDate}
                   initialProgramName={timeOffProgramName}
+                  existingRequests={data.timeOffRequests.filter((request) => request.user_id === data.currentUser.id)}
                   blackouts={data.oceanAcademyBlackouts}
                   teamTimeOffDates={data.timeOffRequests.filter((request) => request.status === "approved" && request.user_id !== data.currentUser.id && request.program_name === "Ocean Academy").flatMap((request) => datesInRange(request.start_date, request.end_date).map((date) => ({ program_name: request.program_name, date })))}
                 />
