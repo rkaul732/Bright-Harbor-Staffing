@@ -19,6 +19,14 @@ export function todayEasternISO() {
   return `${part("year")}-${part("month")}-${part("day")}`;
 }
 
+export function getLatestTimeOffRequestDate(today = todayEasternISO()) {
+  const [year, month, day] = today.split("-").map(Number);
+  const targetMonth = new Date(Date.UTC(year, month - 1 + 6, 1));
+  const lastDay = new Date(Date.UTC(targetMonth.getUTCFullYear(), targetMonth.getUTCMonth() + 1, 0)).getUTCDate();
+  targetMonth.setUTCDate(Math.min(day, lastDay));
+  return targetMonth.toISOString().slice(0, 10);
+}
+
 export function parseLocalDate(value: string) {
   const [year, month, day] = value.split("-").map(Number);
   return new Date(year, month - 1, day);

@@ -3,6 +3,8 @@ import type { TimeOffRequest, TimeOffType } from "@/shared/types/domain";
 
 export const MIN_TIME_OFF_MINUTES = 30;
 export const TIME_OFF_STEP_MINUTES = 15;
+export const TIME_OFF_REQUEST_DATE_LIMIT_MESSAGE =
+  "You can only submit time off requests within the upcoming six month period.";
 
 const STANDARD_TIME_OFF_TYPES: readonly TimeOffType[] = ["vacation", "sick", "admin", "training", "personal"];
 const OCEAN_ACADEMY_TIME_OFF_TYPES: readonly TimeOffType[] = ["sick", "admin", "training", "personal", "birthday"];
