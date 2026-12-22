@@ -10,8 +10,8 @@ import {
   updateTimeOffRequestStatusAction
 } from "@/app/actions";
 import { getProgramLabel } from "@/shared/lib/constants";
-import { formatShortDate } from "@/shared/lib/dates";
-import { formatTimeOffSchedule, getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { formatLongDate, formatShortDate, getLatestTimeOffRequestDate } from "@/shared/lib/dates";
+import { formatTimeOffSchedule, getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_REQUEST_DATE_LIMIT_MESSAGE, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { DUPLICATE_TIME_OFF_MESSAGE, findOverlappingActiveTimeOffRequest, timeOffRequestSelectionKey } from "@/shared/lib/time-off-overlap";
 import { datesInRange, hasTeamTimeOffCoordination, overlappingTeamTimeOffDates, teamTimeOffSelectionKey, type TeamTimeOffDate } from "@/shared/lib/team-time-off";
 import { ProgramSelectOptions } from "@/shared/components/ProgramSelectOptions";
@@ -92,7 +92,10 @@ export function TimeOffRequestForm({
   const [startDate, setStartDate] = useState(initialStartDate);
   const [multipleDays, setMultipleDays] = useState(false);
   const [endDate, setEndDate] = useState("");
+  const [showDateLimitModal, setShowDateLimitModal] = useState(false);
   const selectedEndDate = multipleDays ? endDate : startDate;
+  const latestRequestDate = getLatestTimeOffRequestDate();
+  const exceedsDateLimit = startDate > latestRequestDate || selectedEndDate > latestRequestDate;
   const requestedWindow = {
     start_date: startDate,
     end_date: selectedEndDate,
@@ -142,6 +145,12 @@ export function TimeOffRequestForm({
 
   return (
     <form action={formAction} className="space-y-4" onSubmit={(event) => {
+      const latestDateAtSubmission = getLatestTimeOffRequestDate();
+      if (startDate > latestDateAtSubmission || selectedEndDate > latestDateAtSubmission) {
+        event.preventDefault();
+        setShowDateLimitModal(true);
+        return;
+      }
       if (existingConflict) {
         event.preventDefault();
         return;
@@ -166,6 +175,7 @@ export function TimeOffRequestForm({
             setDateConflictConfirmed(false);
             setBlackoutConfirmed(false);
             setShowConflictModal(false);
+            setShowDateLimitModal(false);
             setDismissedConflictKey(null);
           }}
           className="field mt-1.5"
@@ -223,6 +233,7 @@ export function TimeOffRequestForm({
               setDateConflictConfirmed(false);
               setBlackoutConfirmed(false);
               setShowConflictModal(false);
+              setShowDateLimitModal(false);
               setDismissedConflictKey(null);
             }}
             className="field mt-1.5"
@@ -243,6 +254,7 @@ export function TimeOffRequestForm({
                 setDateConflictConfirmed(false);
                 setBlackoutConfirmed(false);
                 setShowConflictModal(false);
+                setShowDateLimitModal(false);
                 setDismissedConflictKey(null);
               }}
               className="field mt-1.5"
@@ -251,6 +263,7 @@ export function TimeOffRequestForm({
           </label>
         ) : <input type="hidden" name="end_date" value={startDate} />}
       </div>
+      <p className="text-xs text-harbor-midnight/65">Time off requests can be submitted through {formatLongDate(latestRequestDate)}.</p>
       {timeMode === "specific_hours" ? <div className="grid gap-3 sm:grid-cols-2">
         <label className="block"><span className="label">From</span><input name="start_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} value={startTime} onChange={(event) => setStartTime(event.target.value)} className="field mt-1.5" required /></label>
         <label className="block"><span className="label">Until</span><input name="end_time" type="time" step={TIME_OFF_STEP_MINUTES * 60} value={endTime} onChange={(event) => setEndTime(event.target.value)} className="field mt-1.5" required /></label>
@@ -267,6 +280,7 @@ export function TimeOffRequestForm({
             setDateConflictConfirmed(false);
             setBlackoutConfirmed(false);
             setShowConflictModal(false);
+            setShowDateLimitModal(false);
             setDismissedConflictKey(null);
           }}
           className="h-4 w-4 accent-harbor-ocean"
@@ -317,6 +331,17 @@ export function TimeOffRequestForm({
         Submit time off request
       </SubmitButton>
       <ActionFeedback state={visibleState} />
+      {showDateLimitModal && exceedsDateLimit ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/60 p-4" role="presentation">
+          <div role="dialog" aria-modal="true" aria-labelledby="time-off-date-limit-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
+            <h2 id="time-off-date-limit-title" className="text-xl font-semibold text-harbor-midnight">Choose an earlier date</h2>
+            <p className="mt-3 text-sm text-harbor-midnight/80">{TIME_OFF_REQUEST_DATE_LIMIT_MESSAGE} The latest date you can request is {formatLongDate(latestRequestDate)}.</p>
+            <div className="mt-5 flex justify-end">
+              <button type="button" autoFocus onClick={() => setShowDateLimitModal(false)} className="primary-button">Choose another date</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
       {conflictModalOpen && hasOceanConflict ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-harbor-midnight/60 p-4" role="presentation">
           <div role="dialog" aria-modal="true" aria-labelledby="ocean-conflict-title" className="w-full max-w-lg rounded-2xl bg-white p-6 shadow-2xl">
