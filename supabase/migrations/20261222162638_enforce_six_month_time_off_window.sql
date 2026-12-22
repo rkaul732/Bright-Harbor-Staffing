@@ -23,6 +23,9 @@ begin
 end;
 $$;
 
+drop trigger if exists enforce_time_off_request_six_month_window_before_insert
+  on public.time_off_requests;
+
 create trigger enforce_time_off_request_six_month_window_before_insert
   before insert on public.time_off_requests
   for each row execute function public.enforce_time_off_request_six_month_window();
