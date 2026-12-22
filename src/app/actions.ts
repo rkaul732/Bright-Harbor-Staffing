@@ -20,8 +20,8 @@ import { isSupabaseConfigured } from "@/shared/lib/supabase/env";
 import { createSupabaseServerClient } from "@/shared/lib/supabase/server";
 import { createSupabaseAdminClient, hasSupabaseServiceRoleKey } from "@/shared/lib/supabase/admin";
 import { getPasswordRequirementMessage, INVITED_ACCOUNT_TEMPORARY_PASSWORD } from "@/shared/lib/password";
-import { formatTime, formatTimeRange, todayEasternISO } from "@/shared/lib/dates";
-import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
+import { formatLongDate, formatTime, formatTimeRange, getLatestTimeOffRequestDate, todayEasternISO } from "@/shared/lib/dates";
+import { getAvailableTimeOffTypes, getTimeOffTypeLabel, MIN_TIME_OFF_MINUTES, TIME_OFF_REQUEST_DATE_LIMIT_MESSAGE, TIME_OFF_STEP_MINUTES } from "@/shared/lib/time-off";
 import { DUPLICATE_TIME_OFF_MESSAGE, findOverlappingActiveTimeOffRequest, timeOffRequestSelectionKey } from "@/shared/lib/time-off-overlap";
 import { isHelenRebeccaOceanReviewException } from "@/shared/lib/ocean-review-exception.server";
 import { isStaffProfileReviewer, STAFF_PROFILE_REVIEWER_EMAILS } from "@/shared/lib/profile-review";
@@ -2303,6 +2303,11 @@ export async function submitTimeOffRequestAction(
     return { ok: false, message: parsed.error.issues[0]?.message ?? "Check the form." };
   }
 
+  const latestRequestDate = getLatestTimeOffRequestDate();
+  if (parsed.data.start_date > latestRequestDate || parsed.data.end_date > latestRequestDate) {
+    return { ok: false, message: `${TIME_OFF_REQUEST_DATE_LIMIT_MESSAGE} Choose a date on or before ${formatLongDate(latestRequestDate)}.` };
+  }
+
   const { program_name: programName, leave_type: leaveType, time_mode: timeMode } = parsed.data;
   if (!getAvailableTimeOffTypes(programName).includes(leaveType)) {
     return { ok: false, message: "Choose a time off type available for this program." };
@@ -2427,6 +2432,9 @@ export async function submitTimeOffRequestAction(
   }).select("id,created_at,special_approval_requested").single();
 
   if (error) {
+    if (error.message.includes("time_off_request_outside_six_month_window")) {
+      return { ok: false, message: TIME_OFF_REQUEST_DATE_LIMIT_MESSAGE };
+    }
     if (error.message.includes("time_off_request_overlap")) {
       return { ok: false, message: DUPLICATE_TIME_OFF_MESSAGE, duplicateKey };
     }
