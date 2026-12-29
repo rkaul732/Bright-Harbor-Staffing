@@ -453,7 +453,8 @@ async function sendRequestSubmissionConfirmation({
   requestKind,
   programName,
   submittedAt,
-  requestSummary
+  requestSummary,
+  approvedOnSubmission = false
 }: {
   user: ActionUser;
   requestId: string;
@@ -461,6 +462,7 @@ async function sendRequestSubmissionConfirmation({
   programName: ProgramName;
   submittedAt: string;
   requestSummary: string;
+  approvedOnSubmission?: boolean;
 }) {
   if (!user.email) return "Confirmation email could not be sent because your account has no email address.";
 
@@ -473,7 +475,7 @@ async function sendRequestSubmissionConfirmation({
       .select("*")
       .eq("event_type", "request_submitted")
       .eq("active", true);
-    const selectedTemplate = (templates ?? [])
+    const selectedTemplate = approvedOnSubmission ? null : (templates ?? [])
       .filter((template) => {
         const programs = normalizeProgramNames(template.program_names);
         return programs.length === 0 || programs.includes(programName);
@@ -508,12 +510,16 @@ async function sendRequestSubmissionConfirmation({
       program_name: programName,
       submitted_at: submittedAtLabel,
       request_summary: requestSummary,
-      status: "submitted"
+      status: approvedOnSubmission ? "approved" : "submitted"
     };
-    const subject = selectedTemplate
+    const subject = approvedOnSubmission
+      ? "Your Time Off Is Scheduled"
+      : selectedTemplate
       ? renderAutomatedMessageTemplate(selectedTemplate.subject, values)
       : "Your Request Has Been Submitted";
-    const templateBody = selectedTemplate
+    const templateBody = approvedOnSubmission
+      ? `<p>Hello ${escapeEmailHtml(user.full_name)},</p><p>Your time off was added to the calendar on <strong>${escapeEmailHtml(submittedAtLabel)}</strong>. No approval is required.</p><p><strong>Time Off Summary</strong><br>${renderRequestSummaryHtml(requestSummary)}</p>`
+      : selectedTemplate
       ? sanitizeRichText(renderAutomatedMessageTemplate(selectedTemplate.body_html, values, true))
       : `<p>Hello ${escapeEmailHtml(user.full_name)},</p><p>Your ${escapeEmailHtml(requestKind)} request was successfully submitted on <strong>${escapeEmailHtml(submittedAtLabel)}</strong>.</p><p><strong>Request Summary</strong><br>${renderRequestSummaryHtml(requestSummary)}</p><p>Your request is awaiting review. We will email you when a decision is made.</p>`;
     const bodyHtml = templateBody + (selectedTemplate && !selectedTemplate.body_html.includes("{{submitted_at}}")
@@ -543,7 +549,7 @@ async function sendRequestSubmissionConfirmation({
         status: sent.ok ? "sent" : "failed",
         sent_at: sent.ok ? new Date().toISOString() : null,
         error_message: sent.error ?? null,
-        metadata: { requestKind, requestId, submittedAt, requestSummary }
+        metadata: { requestKind, requestId, submittedAt, requestSummary, approvedOnSubmission }
       });
     }
 
@@ -2429,7 +2435,7 @@ export async function submitTimeOffRequestAction(
     reason,
     special_approval_requested: specialApprovalRequested,
     status: "pending_supervisor_approval"
-  }).select("id,created_at,special_approval_requested").single();
+  }).select("id,created_at,special_approval_requested,status").single();
 
   if (error) {
     if (error.message.includes("time_off_request_outside_six_month_window")) {
@@ -2448,17 +2454,22 @@ export async function submitTimeOffRequestAction(
     programName: parsed.data.program_name,
     submittedAt: submittedRequest.created_at,
     requestSummary: `Program: ${getProgramLabel(programName)}\nType: ${getTimeOffTypeLabel(leaveType)}\nDates: ${formatDateForEmail(parsed.data.start_date)}${parsed.data.end_date === parsed.data.start_date ? "" : ` - ${formatDateForEmail(parsed.data.end_date)}`}${startTime && endTime ? `\nTime: ${formatTime(startTime)} - ${formatTime(endTime)}` : ""}${parsed.data.reason ? `\nNote: ${parsed.data.reason}` : ""}`,
-    specialApprovalRequested: submittedRequest.special_approval_requested
+    specialApprovalRequested: submittedRequest.special_approval_requested,
+    approvedOnSubmission: submittedRequest.status === "approved"
   } as const;
   const [confirmation, reviewerNotice] = await Promise.all([
     sendRequestSubmissionConfirmation(submissionEmail),
-    sendReviewerSubmissionNotifications(submissionEmail)
+    submittedRequest.status === "approved"
+      ? Promise.resolve("")
+      : sendReviewerSubmissionNotifications(submissionEmail)
   ]);
 
   revalidateDashboards();
   return {
     ok: true,
-    message: `Time off request saved. ${confirmation} ${reviewerNotice}`,
+    message: submittedRequest.status === "approved"
+      ? `Time off scheduled and added to the calendar without approval. ${confirmation}`
+      : `Time off request saved. ${confirmation} ${reviewerNotice}`,
     conflictKey: teamTimeOffSelectionKey(parsed.data.program_name, parsed.data.start_date, parsed.data.end_date)
   };
 }
